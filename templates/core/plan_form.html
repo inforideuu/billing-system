@@ -4,152 +4,306 @@
 {% block page_title %}{{ title }}{% endblock %}
 
 {% block content %}
-<div class="max-w-3xl mx-auto animate-slide-up">
+<div class="max-w-3xl mx-auto animate-slide-up px-2 sm:px-0">
     <!-- Header -->
     <div class="flex items-center gap-4 mb-6">
-        <a href="{% url 'super_admin_plans' %}" class="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200 transition-colors">
+        <a href="{% url 'super_admin_plans' %}" class="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors shadow-sm">
             <i class="fas fa-arrow-left"></i>
         </a>
         <div>
-            <h1 class="text-2xl font-black text-slate-800">{{ title }}</h1>
-            <p class="text-xs text-slate-500 mt-0.5">Define pricing details and configure permitted module locks.</p>
+            <h1 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-white">{{ title }}</h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Define pricing details and configure permitted module locks.</p>
         </div>
     </div>
 
     <!-- Form Card -->
-    <div class="glass-card p-8 rounded-3xl border border-slate-100 shadow-xl relative overflow-hidden">
+    <div class="glass-card p-6 sm:p-8 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-xl relative overflow-hidden">
         <form method="POST">
             {% csrf_token %}
             
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-6">
                 <!-- Name -->
                 <div>
-                    <label for="name" class="block text-xs font-bold text-slate-500 uppercase mb-2">Plan Name</label>
+                    <label for="name" class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">Plan Name</label>
                     <input type="text" id="name" name="name" value="{{ plan.name|default:'' }}" required
-                        class="w-full px-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold focus:outline-none focus:border-indigo-500 transition-colors"
+                        class="w-full px-4 py-3 bg-slate-50/50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 text-sm font-semibold focus:outline-none focus:border-indigo-500 transition-colors"
                         placeholder="e.g. Premium Tier">
                 </div>
 
                 <!-- Max Cashiers -->
                 <div>
-                    <label for="max_cashiers" class="block text-xs font-bold text-slate-500 uppercase mb-2">Max Cashier Accounts</label>
+                    <label for="max_cashiers" class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">Max Cashier Accounts</label>
                     <input type="number" id="max_cashiers" name="max_cashiers" value="{{ plan.max_cashiers|default:'5' }}" required
-                        class="w-full px-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold focus:outline-none focus:border-indigo-500 transition-colors"
+                        class="w-full px-4 py-3 bg-slate-50/50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 text-sm font-semibold focus:outline-none focus:border-indigo-500 transition-colors"
                         placeholder="Use -1 for Unlimited">
+                </div>
+
+                <!-- Max Sub-Branches -->
+                <div>
+                    <label for="max_branches" class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">Max Sub-Branches</label>
+                    <input type="number" id="max_branches" name="max_branches" value="{{ plan.max_branches|default:'0' }}" required
+                        class="w-full px-4 py-3 bg-slate-50/50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 text-sm font-semibold focus:outline-none focus:border-indigo-500 transition-colors"
+                        placeholder="0 = None, -1 = Unlimited">
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6 border-b border-slate-100 pb-6">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-6 border-b border-slate-100 dark:border-slate-800 pb-6">
                 <!-- Price 3 Months -->
                 <div>
-                    <label for="price_3_months" class="block text-xs font-bold text-slate-500 uppercase mb-2">Price for 3 Months (INR)</label>
+                    <label for="price_3_months" class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">Price for 3 Months (INR)</label>
                     <input type="number" step="0.01" id="price_3_months" name="price_3_months" value="{{ plan.price_3_months|default:'0.00' }}" required
-                        class="w-full px-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold focus:outline-none focus:border-indigo-500 transition-colors"
+                        class="w-full px-4 py-3 bg-slate-50/50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 text-sm font-semibold focus:outline-none focus:border-indigo-500 transition-colors"
                         placeholder="e.g. 1200.00">
                 </div>
 
                 <!-- Price 6 Months -->
                 <div>
-                    <label for="price_6_months" class="block text-xs font-bold text-slate-500 uppercase mb-2">Price for 6 Months (INR)</label>
+                    <label for="price_6_months" class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">Price for 6 Months (INR)</label>
                     <input type="number" step="0.01" id="price_6_months" name="price_6_months" value="{{ plan.price_6_months|default:'0.00' }}" required
-                        class="w-full px-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold focus:outline-none focus:border-indigo-500 transition-colors"
+                        class="w-full px-4 py-3 bg-slate-50/50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 text-sm font-semibold focus:outline-none focus:border-indigo-500 transition-colors"
                         placeholder="e.g. 2200.00">
                 </div>
 
                 <!-- Price 1 Year -->
                 <div>
-                    <label for="price_year" class="block text-xs font-bold text-slate-500 uppercase mb-2">Price for 1 Year (INR)</label>
+                    <label for="price_year" class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">Price for 1 Year (INR)</label>
                     <input type="number" step="0.01" id="price_year" name="price_year" value="{{ plan.price_year|default:'0.00' }}" required
-                        class="w-full px-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold focus:outline-none focus:border-indigo-500 transition-colors"
+                        class="w-full px-4 py-3 bg-slate-50/50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 text-sm font-semibold focus:outline-none focus:border-indigo-500 transition-colors"
                         placeholder="e.g. 4000.00">
                 </div>
             </div>
 
             <!-- Description -->
             <div class="mb-8">
-                <label for="description" class="block text-xs font-bold text-slate-500 uppercase mb-2">Plan Description</label>
+                <label for="description" class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">Plan Description</label>
                 <textarea id="description" name="description" rows="3"
-                    class="w-full px-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold focus:outline-none focus:border-indigo-500 transition-colors resize-none"
+                    class="w-full px-4 py-3 bg-slate-50/50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 text-sm font-semibold focus:outline-none focus:border-indigo-500 transition-colors resize-none"
                     placeholder="Provide details about features included in this tier...">{{ plan.description|default:'' }}</textarea>
             </div>
 
             <!-- Feature Toggles Section -->
-            <div class="border-t border-slate-100 pt-6 mb-8">
-                <h3 class="text-sm font-bold text-slate-700 mb-4 uppercase tracking-wider">Features Configuration</h3>
+            <div class="border-t border-slate-100 dark:border-slate-800 pt-6 mb-8">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">Features Configuration</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            {% if plan %}Manage enable/disable options for features available in <span class="font-semibold text-slate-700 dark:text-slate-200">{{ plan.name }}</span>.{% else %}Choose which features are enabled for this plan.{% endif %}
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="enabledFeaturesCount" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800">
+                            0 / 0 Enabled
+                        </span>
+                    </div>
+                </div>
                 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {% if not plan or plan.has_festival_offers %}
                     <!-- Festival Offers -->
-                    <label class="flex items-center gap-3 p-4 bg-slate-50 hover:bg-slate-100/70 rounded-2xl border border-slate-150/50 cursor-pointer transition-all">
-                        <input type="checkbox" name="has_festival_offers" class="w-5 h-5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
-                            {% if plan.has_festival_offers %}checked{% endif %}>
-                        <div>
-                            <span class="block text-sm font-bold text-slate-700">Festival Offers module</span>
-                            <span class="block text-xs text-slate-500">Enable promotional/seasonal discounts.</span>
+                    <label class="flex items-center justify-between gap-3 p-4 bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 cursor-pointer transition-all">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
+                                <i class="fas fa-gift text-sm"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <span class="block text-sm font-bold text-slate-700 dark:text-slate-200">Festival Offers</span>
+                                <span class="block text-xs text-slate-500 dark:text-slate-400">Enable promotional &amp; seasonal discounts.</span>
+                                <span class="feature-status-badge inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+                            </div>
+                        </div>
+                        <div class="relative inline-flex items-center shrink-0">
+                            <input type="checkbox" name="has_festival_offers" class="sr-only peer plan-feature-toggle"
+                                {% if plan.has_festival_offers %}checked{% endif %}>
+                            <div class="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full shadow-inner"></div>
                         </div>
                     </label>
+                    {% endif %}
 
+                    {% if not plan or plan.has_batch_tracking %}
                     <!-- Batch Tracking -->
-                    <label class="flex items-center gap-3 p-4 bg-slate-50 hover:bg-slate-100/70 rounded-2xl border border-slate-150/50 cursor-pointer transition-all">
-                        <input type="checkbox" name="has_batch_tracking" class="w-5 h-5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
-                            {% if plan.has_batch_tracking %}checked{% endif %}>
-                        <div>
-                            <span class="block text-sm font-bold text-slate-700">Batch & Expiry Tracking</span>
-                            <span class="block text-xs text-slate-500">Track inventories by batch numbers & expiry warnings.</span>
+                    <label class="flex items-center justify-between gap-3 p-4 bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 cursor-pointer transition-all">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300 flex items-center justify-center shrink-0 mt-0.5">
+                                <i class="fas fa-boxes text-sm"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <span class="block text-sm font-bold text-slate-700 dark:text-slate-200">Batch &amp; Expiry Tracking</span>
+                                <span class="block text-xs text-slate-500 dark:text-slate-400">Track inventory batches &amp; expiry alerts.</span>
+                                <span class="feature-status-badge inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+                            </div>
+                        </div>
+                        <div class="relative inline-flex items-center shrink-0">
+                            <input type="checkbox" name="has_batch_tracking" class="sr-only peer plan-feature-toggle"
+                                {% if plan.has_batch_tracking %}checked{% endif %}>
+                            <div class="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full shadow-inner"></div>
                         </div>
                     </label>
+                    {% endif %}
 
+                    {% if not plan or plan.has_advanced_reports %}
                     <!-- Advanced Reports -->
-                    <label class="flex items-center gap-3 p-4 bg-slate-50 hover:bg-slate-100/70 rounded-2xl border border-slate-150/50 cursor-pointer transition-all">
-                        <input type="checkbox" name="has_advanced_reports" class="w-5 h-5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
-                            {% if plan.has_advanced_reports %}checked{% endif %}>
-                        <div>
-                            <span class="block text-sm font-bold text-slate-700">Advanced Reports</span>
-                            <span class="block text-xs text-slate-500">Unlocks financial vectors, taxes & profit summary.</span>
+                    <label class="flex items-center justify-between gap-3 p-4 bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 cursor-pointer transition-all">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0 mt-0.5">
+                                <i class="fas fa-chart-line text-sm"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <span class="block text-sm font-bold text-slate-700 dark:text-slate-200">Advanced Reports</span>
+                                <span class="block text-xs text-slate-500 dark:text-slate-400">Unlocks GST breakdowns, ledgers &amp; profit reports.</span>
+                                <span class="feature-status-badge inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+                            </div>
+                        </div>
+                        <div class="relative inline-flex items-center shrink-0">
+                            <input type="checkbox" name="has_advanced_reports" class="sr-only peer plan-feature-toggle"
+                                {% if plan.has_advanced_reports %}checked{% endif %}>
+                            <div class="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full shadow-inner"></div>
                         </div>
                     </label>
+                    {% endif %}
 
+                    {% if not plan or plan.has_smart_insights %}
                     <!-- Smart Insights (AI) -->
-                    <label class="flex items-center gap-3 p-4 bg-slate-50 hover:bg-slate-100/70 rounded-2xl border border-slate-150/50 cursor-pointer transition-all">
-                        <input type="checkbox" name="has_smart_insights" class="w-5 h-5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
-                            {% if plan.has_smart_insights %}checked{% endif %}>
-                        <div>
-                            <span class="block text-sm font-bold text-slate-700">Smart Insights (AI)</span>
-                            <span class="block text-xs text-slate-500">Unlock intelligent AI recommendation panel.</span>
+                    <label class="flex items-center justify-between gap-3 p-4 bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 cursor-pointer transition-all">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-violet-100 dark:bg-violet-900/40 text-violet-600 dark:text-violet-300 flex items-center justify-center shrink-0 mt-0.5">
+                                <i class="fas fa-brain text-sm"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <span class="block text-sm font-bold text-slate-700 dark:text-slate-200">Smart Insights (AI)</span>
+                                <span class="block text-xs text-slate-500 dark:text-slate-400">Unlock AI alerts, slow-moving &amp; dead stock insights.</span>
+                                <span class="feature-status-badge inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+                            </div>
+                        </div>
+                        <div class="relative inline-flex items-center shrink-0">
+                            <input type="checkbox" name="has_smart_insights" class="sr-only peer plan-feature-toggle"
+                                {% if plan.has_smart_insights %}checked{% endif %}>
+                            <div class="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full shadow-inner"></div>
                         </div>
                     </label>
+                    {% endif %}
 
+                    {% if not plan or plan.has_forecasting %}
                     <!-- Demand Forecasting -->
-                    <label class="flex items-center gap-3 p-4 bg-slate-50 hover:bg-slate-100/70 rounded-2xl border border-slate-150/50 cursor-pointer transition-all">
-                        <input type="checkbox" name="has_forecasting" class="w-5 h-5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
-                            {% if plan.has_forecasting %}checked{% endif %}>
-                        <div>
-                            <span class="block text-sm font-bold text-slate-700">Demand Forecasting</span>
-                            <span class="block text-xs text-slate-500">AI predictions for products & inventories.</span>
+                    <label class="flex items-center justify-between gap-3 p-4 bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 cursor-pointer transition-all">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shrink-0 mt-0.5">
+                                <i class="fas fa-chart-bar text-sm"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <span class="block text-sm font-bold text-slate-700 dark:text-slate-200">Demand Forecasting</span>
+                                <span class="block text-xs text-slate-500 dark:text-slate-400">Predict future demand &amp; restock quantities.</span>
+                                <span class="feature-status-badge inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+                            </div>
+                        </div>
+                        <div class="relative inline-flex items-center shrink-0">
+                            <input type="checkbox" name="has_forecasting" class="sr-only peer plan-feature-toggle"
+                                {% if plan.has_forecasting %}checked{% endif %}>
+                            <div class="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full shadow-inner"></div>
                         </div>
                     </label>
+                    {% endif %}
 
+                    {% if not plan or plan.has_dynamic_pricing %}
                     <!-- Dynamic Pricing -->
-                    <label class="flex items-center gap-3 p-4 bg-slate-50 hover:bg-slate-100/70 rounded-2xl border border-slate-150/50 cursor-pointer transition-all">
-                        <input type="checkbox" name="has_dynamic_pricing" class="w-5 h-5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
-                            {% if plan.has_dynamic_pricing %}checked{% endif %}>
-                        <div>
-                            <span class="block text-sm font-bold text-slate-700">Dynamic pricing</span>
-                            <span class="block text-xs text-slate-500">Automate retail pricing thresholds.</span>
+                    <label class="flex items-center justify-between gap-3 p-4 bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 cursor-pointer transition-all">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-300 flex items-center justify-center shrink-0 mt-0.5">
+                                <i class="fas fa-bolt text-sm"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <span class="block text-sm font-bold text-slate-700 dark:text-slate-200">Dynamic Pricing</span>
+                                <span class="block text-xs text-slate-500 dark:text-slate-400">Automate clearance, low-stock &amp; demand pricing.</span>
+                                <span class="feature-status-badge inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+                            </div>
+                        </div>
+                        <div class="relative inline-flex items-center shrink-0">
+                            <input type="checkbox" name="has_dynamic_pricing" class="sr-only peer plan-feature-toggle"
+                                {% if plan.has_dynamic_pricing %}checked{% endif %}>
+                            <div class="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full shadow-inner"></div>
                         </div>
                     </label>
+                    {% endif %}
+
+                    {% if not plan or plan.has_multi_branch %}
+                    <!-- Multi-Branch Management -->
+                    <label class="flex items-center justify-between gap-3 p-4 bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 cursor-pointer transition-all">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-900/40 text-sky-600 dark:text-sky-300 flex items-center justify-center shrink-0 mt-0.5">
+                                <i class="fas fa-code-branch text-sm"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <span class="block text-sm font-bold text-slate-700 dark:text-slate-200">Multi-Branch Management</span>
+                                <span class="block text-xs text-slate-500 dark:text-slate-400">Allow head branch to create &amp; manage isolated sub-branches.</span>
+                                <span class="feature-status-badge inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+                            </div>
+                        </div>
+                        <div class="relative inline-flex items-center shrink-0">
+                            <input type="checkbox" name="has_multi_branch" class="sr-only peer plan-feature-toggle"
+                                {% if plan.has_multi_branch %}checked{% endif %}>
+                            <div class="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full shadow-inner"></div>
+                        </div>
+                    </label>
+                    {% endif %}
+
+                    {% if plan and not plan.has_festival_offers and not plan.has_batch_tracking and not plan.has_advanced_reports and not plan.has_smart_insights and not plan.has_forecasting and not plan.has_dynamic_pricing and not plan.has_multi_branch %}
+                    <div class="col-span-full p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/60 text-center text-xs text-slate-500 dark:text-slate-400">
+                        No add-on features are currently included in <span class="font-semibold text-slate-700 dark:text-slate-200">{{ plan.name }}</span>.
+                    </div>
+                    {% endif %}
                 </div>
             </div>
 
             <!-- Actions -->
-            <div class="flex justify-end gap-3">
-                <a href="{% url 'super_admin_plans' %}" class="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-2xl text-sm transition-colors">
+            <div class="flex flex-wrap justify-end gap-3 pt-2">
+                <a href="{% url 'super_admin_plans' %}" class="w-full sm:w-auto text-center px-6 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-2xl text-sm transition-colors min-h-[44px] flex items-center justify-center">
                     Cancel
                 </a>
-                <button type="submit" class="px-8 py-3 bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-bold rounded-2xl text-sm shadow-md shadow-indigo-500/20 hover:scale-[1.02] active:scale-[0.98] transition-all">
+                <button type="submit" class="w-full sm:w-auto text-center px-8 py-3 bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-bold rounded-2xl text-sm shadow-md shadow-indigo-500/20 hover:scale-[1.02] active:scale-[0.98] transition-all min-h-[44px] flex items-center justify-center">
                     Save Subscription Plan
                 </button>
             </div>
         </form>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function updatePlanFeatureBadges() {
+        const toggles = document.querySelectorAll('.plan-feature-toggle');
+        let enabled = 0;
+        toggles.forEach(toggle => {
+            const card = toggle.closest('label');
+            const badge = card ? card.querySelector('.feature-status-badge') : null;
+            if (toggle.checked) {
+                enabled++;
+                if (badge) {
+                    badge.textContent = 'Enabled';
+                    badge.className = 'feature-status-badge inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800';
+                }
+            } else if (badge) {
+                badge.textContent = 'Disabled';
+                badge.className = 'feature-status-badge inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 border border-slate-300/60 dark:border-slate-600';
+            }
+        });
+        const counter = document.getElementById('enabledFeaturesCount');
+        if (counter) {
+            counter.textContent = `${enabled} / ${toggles.length} Enabled`;
+        }
+    }
+
+    function toggleAllPlanFeatures(state) {
+        document.querySelectorAll('.plan-feature-toggle').forEach(t => {
+            t.checked = state;
+        });
+        updatePlanFeatureBadges();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('.plan-feature-toggle').forEach(t => {
+            t.addEventListener('change', updatePlanFeatureBadges);
+        });
+        updatePlanFeatureBadges();
+    });
+</script>
 {% endblock %}

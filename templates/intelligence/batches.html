@@ -62,7 +62,7 @@
             </div>
         </div>
         
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto overflow-y-auto max-h-[480px] table-scroll">
             <table class="w-full text-left border-collapse min-w-[800px]" id="batchesTable">
                 <thead>
                     <tr class="text-slate-500 text-sm border-b border-slate-200">
@@ -71,6 +71,7 @@
                         <th class="pb-3 px-4">Batch Number</th>
                         <th class="pb-3 px-4">Mfg Date</th>
                         <th class="pb-3 px-4">Expiry Date</th>
+                        <th class="pb-3 px-4">Selling Price</th>
                         <th class="pb-3 px-4">Stock</th>
                         <th class="pb-3 px-4 text-center">Status</th>
                         <th class="pb-3 px-4 text-right">Actions</th>
@@ -79,29 +80,39 @@
                 <tbody class="text-sm">
                     {% for b in batches %}
                     <tr class="border-b border-slate-100 hover:bg-slate-50 transition-colors batch-row" 
-                        data-expired="{% if b.expiry_date <= today %}true{% else %}false{% endif %}"
-                        data-expiring="{% if b.expiry_date > today and b.expiry_date <= expiry_threshold %}true{% else %}false{% endif %}">
+                        data-expired="{% if b.expiry_date and b.expiry_date <= today %}true{% else %}false{% endif %}"
+                        data-expiring="{% if b.expiry_date and b.expiry_date > today and b.expiry_date <= expiry_threshold %}true{% else %}false{% endif %}">
                         <td class="py-4 px-4 font-semibold text-slate-800">{{ b.product.name }}</td>
                         <td class="py-4 px-4 font-mono text-slate-500 text-xs">{{ b.product.sku }}</td>
                         <td class="py-4 px-4 font-medium"><span class="bg-indigo-50 border border-indigo-100 text-indigo-700 px-2 py-0.5 rounded font-mono text-xs">{{ b.batch_number }}</span></td>
                         <td class="py-4 px-4 text-slate-500 font-medium">{{ b.manufacture_date|default:"--" }}</td>
-                        <td class="py-4 px-4 font-semibold {% if b.expiry_date <= today %}text-red-500{% else %}text-slate-700{% endif %}">{{ b.expiry_date }}</td>
+                        <td class="py-4 px-4 font-semibold {% if b.expiry_date and b.expiry_date <= today %}text-red-500{% else %}text-slate-700{% endif %}">{{ b.expiry_date|default:"No Expiry" }}</td>
+                        <td class="py-4 px-4 font-semibold text-slate-700">
+                            {% if b.selling_price != None %}
+                                ₹{{ b.selling_price }}
+                            {% else %}
+                                <span class="text-slate-400 text-xs font-normal">Default (₹{{ b.product.price }})</span>
+                            {% endif %}
+                        </td>
                         <td class="py-4 px-4">
-                            <span class="font-bold text-slate-800">{{ b.stock_quantity }}</span>
-                            <span class="text-slate-400 text-xs font-normal">/ {{ b.initial_quantity }}</span>
+                            <span class="font-bold text-slate-800">{{ b.stock_quantity|floatformat:"-3" }}</span>
+                            <span class="text-slate-400 text-xs font-normal">/ {{ b.initial_quantity|floatformat:"-3" }}</span>
                         </td>
                         <td class="py-4 px-4 text-center">
-                            {% if b.expiry_date <= today %}
+                            {% if b.expiry_date and b.expiry_date <= today %}
                                 <span class="px-2.5 py-0.5 bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold rounded-full">Expired</span>
                             {% elif b.stock_quantity <= 0 %}
                                 <span class="px-2.5 py-0.5 bg-slate-100 border border-slate-200 text-slate-500 text-xs font-bold rounded-full">Sold Out</span>
-                            {% elif b.expiry_date <= expiry_threshold %}
+                            {% elif b.expiry_date and b.expiry_date <= expiry_threshold %}
                                 <span class="px-2.5 py-0.5 bg-amber-100 border border-amber-200 text-amber-700 text-xs font-bold rounded-full">Expiring Soon</span>
                             {% else %}
                                 <span class="px-2.5 py-0.5 bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-bold rounded-full">Healthy</span>
                             {% endif %}
                         </td>
-                        <td class="py-4 px-4 text-right">
+                        <td class="py-4 px-4 text-right space-x-2">
+                            <button onclick="openEditBatchModal({{ b.id }}, '{{ b.product.name|escapejs }}', '{{ b.batch_number|escapejs }}', '{{ b.manufacture_date|date:'Y-m-d'|default:'' }}', '{{ b.expiry_date|date:'Y-m-d'|default:'' }}', {{ b.stock_quantity|floatformat:"-3" }}, '{{ b.selling_price|default:'' }}')" class="text-indigo-500 hover:text-indigo-700 transition-colors" title="Edit Batch">
+                                <i class="fas fa-edit"></i>
+                            </button>
                             <button onclick="confirmDeleteBatch({{ b.id }}, '{{ b.batch_number|escapejs }}')" class="text-red-400 hover:text-red-600 transition-colors" title="Delete Batch">
                                 <i class="fas fa-trash"></i>
                             </button>
@@ -111,7 +122,7 @@
                     
                     {% if not batches %}
                     <tr>
-                        <td colspan="8" class="text-center py-10 text-slate-400">
+                        <td colspan="9" class="text-center py-10 text-slate-400">
                             No batches currently loaded. Register a batch during purchase entries or click "Add New Batch".
                         </td>
                     </tr>
@@ -129,14 +140,22 @@
         <button onclick="closeAddBatchModal()" class="absolute top-4 right-4 text-slate-500 hover:text-slate-900"><i class="fas fa-times text-xl"></i></button>
         <h3 class="text-xl font-bold mb-4">Register Inventory Batch</h3>
         <form onsubmit="submitAddBatch(event)" class="space-y-4">
-            <div>
+            <div class="relative">
                 <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Select Product</label>
-                <select id="addBatchProduct" required class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-4 text-sm text-slate-900 focus:outline-none focus:border-red-500 transition-colors">
-                    <option value="" disabled selected>-- Select Product --</option>
-                    {% for p in products %}
-                    <option value="{{ p.id }}">{{ p.name }} (SKU: {{ p.sku }})</option>
-                    {% endfor %}
-                </select>
+                <input type="hidden" id="addBatchProduct" required>
+                <div class="relative">
+                    <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                    <input type="text" id="addBatchProductSearch" autocomplete="off"
+                        placeholder="Search product by name or SKU..."
+                        onfocus="filterBatchProducts()"
+                        oninput="filterBatchProducts()"
+                        class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pl-9 pr-8 text-sm text-slate-900 focus:outline-none focus:border-red-500 transition-colors">
+                    <button type="button" id="clearBatchProductBtn" onclick="clearBatchProductSelection()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs">
+                        <i class="fas fa-times-circle"></i>
+                    </button>
+                </div>
+                <div id="addBatchProductMeta" class="hidden mt-1.5 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-lg px-2.5 py-1 font-medium"></div>
+                <div id="addBatchProductResults" class="hidden absolute left-0 right-0 mt-1 max-h-52 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-50 divide-y divide-slate-100"></div>
             </div>
             
             <div>
@@ -150,18 +169,63 @@
                     <input type="date" id="addMfgDate" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-sm text-slate-900 focus:outline-none focus:border-red-500">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Expiry Date</label>
-                    <input type="date" id="addExpDate" required class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-sm text-slate-900 focus:outline-none focus:border-red-500">
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Expiry Date (Optional)</label>
+                    <input type="date" id="addExpDate" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-sm text-slate-900 focus:outline-none focus:border-red-500">
                 </div>
             </div>
             
-            <div>
-                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Initial Batch Stock Quantity</label>
-                <input type="number" id="addBatchStock" required min="1" placeholder="e.g. 50" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-sm text-slate-900 focus:outline-none focus:border-red-500">
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Initial Batch Stock Quantity</label>
+                    <input type="number" id="addBatchStock" required min="1" placeholder="e.g. 50" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-sm text-slate-900 focus:outline-none focus:border-red-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Batch Selling Price (Opt.)</label>
+                    <input type="number" id="addBatchPrice" step="0.01" min="0" placeholder="Default product price" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-sm text-slate-900 focus:outline-none focus:border-red-500">
+                </div>
             </div>
             
             <button type="submit" class="w-full bg-gradient-to-r from-red-600 to-red-800 text-white font-bold py-3 rounded-xl mt-4 hover:opacity-90 transition-opacity shadow-md uppercase text-xs tracking-wider">
                 Save Batch
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Batch Modal -->
+<div id="editBatchModal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-black/30 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-md p-6 rounded-2xl animate-slide-up mx-4 relative bg-white">
+        <button onclick="closeEditBatchModal()" class="absolute top-4 right-4 text-slate-500 hover:text-slate-900"><i class="fas fa-times text-xl"></i></button>
+        <h3 class="text-xl font-bold mb-1">Edit Inventory Batch</h3>
+        <p id="editBatchProductLabel" class="text-xs text-slate-500 mb-4 font-semibold"></p>
+        <form onsubmit="submitEditBatch(event)" class="space-y-4">
+            <input type="hidden" id="editBatchId">
+            <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Batch Number</label>
+                <input type="text" id="editBatchNumber" required class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-sm text-slate-900 focus:outline-none focus:border-red-500">
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Mfg Date (Optional)</label>
+                    <input type="date" id="editMfgDate" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-sm text-slate-900 focus:outline-none focus:border-red-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Expiry Date (Optional)</label>
+                    <input type="date" id="editExpDate" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-sm text-slate-900 focus:outline-none focus:border-red-500">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Batch Stock Quantity</label>
+                    <input type="number" id="editBatchStock" required min="0" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-sm text-slate-900 focus:outline-none focus:border-red-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Batch Selling Price (Opt.)</label>
+                    <input type="number" id="editBatchPrice" step="0.01" min="0" placeholder="Default product price" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-sm text-slate-900 focus:outline-none focus:border-red-500">
+                </div>
+            </div>
+            <button type="submit" class="w-full bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-bold py-3 rounded-xl mt-2 hover:opacity-90 transition-opacity shadow-md uppercase text-xs tracking-wider">
+                Update Batch
             </button>
         </form>
     </div>
@@ -174,7 +238,7 @@
             <i class="fas fa-trash-alt"></i>
         </div>
         <h3 class="text-lg font-bold text-slate-800 mb-2">Delete Batch</h3>
-        <p class="text-slate-500 text-sm mb-6">Are you sure you want to remove batch <span id="deleteBatchNumText" class="font-bold text-slate-800"></span>? This will adjust the product's overall stock quantity accordingly.</p>
+        <p class="text-slate-500 text-sm mb-6">Are you sure you want to remove batch <span id="deleteBatchNumText" class="font-bold text-slate-800"></span>? Its units will return to unbatched stock without changing total product stock.</p>
         <input type="hidden" id="deleteBatchId">
         <div class="flex gap-3 justify-center">
             <button onclick="closeDeleteBatchModal()" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-all uppercase">
@@ -223,7 +287,75 @@
         });
     });
 
+    const batchProductsList = [
+        {% for p in products %}
+        { id: "{{ p.id }}", name: "{{ p.name|escapejs }}", sku: "{{ p.sku|escapejs }}", stock: {{ p.stock_quantity|default:0|floatformat:"-3" }}, unbatched: {{ p.unbatched_stock|default:0|floatformat:"-3" }}, minStock: {{ p.min_stock_level|default:5|floatformat:"-3" }} }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ];
+
+    function filterBatchProducts() {
+        const input = document.getElementById('addBatchProductSearch');
+        const resultsBox = document.getElementById('addBatchProductResults');
+        if (!input || !resultsBox) return;
+
+        const q = input.value.toLowerCase().trim();
+        const matches = (q
+            ? batchProductsList.filter(p => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q))
+            : batchProductsList
+        ).slice(0, 30);
+
+        if (!matches.length) {
+            resultsBox.innerHTML = '<div class="p-3 text-xs text-slate-400 text-center">No matching products found.</div>';
+        } else {
+            resultsBox.innerHTML = matches.map(p => `
+                <button type="button" onclick="selectBatchProduct('${p.id}')" class="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                        <div class="font-bold text-slate-800 truncate">${p.name}</div>
+                        <div class="text-[11px] text-slate-400 font-mono">SKU: ${p.sku}</div>
+                    </div>
+                    <div class="text-right flex-shrink-0">
+                        <div class="font-semibold text-slate-700">Stock: ${p.stock}</div>
+                        <div class="text-[10px] ${p.unbatched > 0 ? 'text-emerald-600' : 'text-rose-600'}">Unbatched: ${p.unbatched}</div>
+                    </div>
+                </button>
+            `).join('');
+        }
+        resultsBox.classList.remove('hidden');
+    }
+
+    function selectBatchProduct(id) {
+        const prod = batchProductsList.find(p => p.id === String(id));
+        if (!prod) return;
+        document.getElementById('addBatchProduct').value = prod.id;
+        document.getElementById('addBatchProductSearch').value = `${prod.name} (${prod.sku})`;
+        document.getElementById('addBatchProductResults').classList.add('hidden');
+        document.getElementById('clearBatchProductBtn').classList.remove('hidden');
+        const meta = document.getElementById('addBatchProductMeta');
+        meta.textContent = `Total Stock: ${prod.stock} | Unbatched Available: ${prod.unbatched} | Low Alert: ${prod.minStock}`;
+        meta.classList.remove('hidden');
+        document.getElementById('addBatchStock').max = prod.unbatched;
+    }
+
+    function clearBatchProductSelection() {
+        document.getElementById('addBatchProduct').value = '';
+        document.getElementById('addBatchProductSearch').value = '';
+        document.getElementById('clearBatchProductBtn').classList.add('hidden');
+        document.getElementById('addBatchProductMeta').classList.add('hidden');
+        document.getElementById('addBatchProductSearch').focus();
+        filterBatchProducts();
+    }
+
+    document.addEventListener('click', function(e) {
+        const searchEl = document.getElementById('addBatchProductSearch');
+        const resultsBox = document.getElementById('addBatchProductResults');
+        if (resultsBox && searchEl && !resultsBox.contains(e.target) && e.target !== searchEl) {
+            resultsBox.classList.add('hidden');
+        }
+    });
+
     function openAddBatchModal() {
+        clearBatchProductSelection();
+        document.getElementById('addBatchProductResults').classList.add('hidden');
         document.getElementById('addBatchModal').classList.remove('hidden');
         document.getElementById('addBatchModal').classList.add('flex');
     }
@@ -235,13 +367,25 @@
 
     function submitAddBatch(event) {
         event.preventDefault();
+        const productId = document.getElementById('addBatchProduct').value;
+        if (!productId) {
+            showToast('Please select a product from the search list.', 'error');
+            return;
+        }
+        const mfg = document.getElementById('addMfgDate').value;
+        const exp = document.getElementById('addExpDate').value;
+        if (mfg && exp && exp <= mfg) {
+            showToast('Expiry date must be after manufacture date.', 'error');
+            return;
+        }
         
         const formData = new FormData();
-        formData.append('product_id', document.getElementById('addBatchProduct').value);
+        formData.append('product_id', productId);
         formData.append('batch_number', document.getElementById('addBatchNumber').value);
-        formData.append('manufacture_date', document.getElementById('addMfgDate').value);
-        formData.append('expiry_date', document.getElementById('addExpDate').value);
+        formData.append('manufacture_date', mfg);
+        formData.append('expiry_date', exp);
         formData.append('stock_quantity', document.getElementById('addBatchStock').value);
+        formData.append('selling_price', document.getElementById('addBatchPrice').value);
         
         fetch('{% url "add_batch" %}', {
             method: 'POST',
@@ -263,6 +407,57 @@
         .catch(err => {
             showToast('Network error occurred.', 'error');
         });
+    }
+
+    function openEditBatchModal(id, productName, batchNumber, mfgDate, expDate, stockQty, sellingPrice) {
+        document.getElementById('editBatchId').value = id;
+        document.getElementById('editBatchProductLabel').textContent = productName;
+        document.getElementById('editBatchNumber').value = batchNumber;
+        document.getElementById('editMfgDate').value = mfgDate || '';
+        document.getElementById('editExpDate').value = expDate || '';
+        document.getElementById('editBatchStock').value = stockQty;
+        document.getElementById('editBatchPrice').value = sellingPrice || '';
+        document.getElementById('editBatchModal').classList.remove('hidden');
+        document.getElementById('editBatchModal').classList.add('flex');
+    }
+
+    function closeEditBatchModal() {
+        document.getElementById('editBatchModal').classList.add('hidden');
+        document.getElementById('editBatchModal').classList.remove('flex');
+    }
+
+    function submitEditBatch(event) {
+        event.preventDefault();
+        const id = document.getElementById('editBatchId').value;
+        const mfg = document.getElementById('editMfgDate').value;
+        const exp = document.getElementById('editExpDate').value;
+        if (mfg && exp && exp <= mfg) {
+            showToast('Expiry date must be after manufacture date.', 'error');
+            return;
+        }
+        const formData = new FormData();
+        formData.append('batch_number', document.getElementById('editBatchNumber').value);
+        formData.append('manufacture_date', mfg);
+        formData.append('expiry_date', exp);
+        formData.append('stock_quantity', document.getElementById('editBatchStock').value);
+        formData.append('selling_price', document.getElementById('editBatchPrice').value);
+
+        fetch(`/intelligence/batches/edit/${id}/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+            body: formData
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'success') {
+                closeEditBatchModal();
+                showToast('Batch updated successfully!', 'success');
+                setTimeout(() => { window.location.reload(); }, 1000);
+            } else {
+                showToast(data.message, 'error');
+            }
+        })
+        .catch(() => showToast('Network error occurred.', 'error'));
     }
 
     function confirmDeleteBatch(id, num) {

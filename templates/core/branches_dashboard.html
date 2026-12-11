@@ -1,0 +1,1066 @@
+{% extends 'base.html' %}
+
+{% block title %}Centralized Branch Dashboard{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto pb-12">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+        <div>
+            <div class="flex items-center gap-2.5 mb-1">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 uppercase tracking-wider">
+                    {{ head_business.effective_plan.name|default:"Premium Plus" }}
+                </span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">
+                    {{ sub_count }} / {% if max_branches == -1 %}Unlimited{% else %}{{ max_branches }}{% endif %} Sub-Branches
+                </span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">
+                Centralized Branch Command Center
+            </h1>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                Manage your head branch and isolated sub-branches from one unified dashboard. Every branch maintains its own catalog, stock, billing, and cashiers.
+            </p>
+        </div>
+
+        <div class="flex items-center gap-3">
+            {% if can_create_branch %}
+            <button type="button" onclick="document.getElementById('createBranchModal').classList.remove('hidden')"
+                class="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-2xl shadow-lg shadow-indigo-500/25 transition-all flex items-center gap-2">
+                <i class="fas fa-plus"></i>
+                <span>Add Sub-Branch</span>
+            </button>
+            {% else %}
+            <span class="px-4 py-2.5 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 rounded-2xl text-xs font-bold">
+                <i class="fas fa-lock mr-1.5"></i> Sub-Branch Limit Reached ({{ max_branches }})
+            </span>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Combined Multi-Branch KPIs (Dynamic, Starts from 0, Overflow-safe for 6+ digits) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+        <div class="glass-card min-w-0 p-5 rounded-2xl border border-slate-200/70 dark:border-slate-800 shadow-sm hover:shadow-md transition-all relative overflow-hidden">
+            <div class="flex items-center justify-between gap-2 mb-2">
+                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider truncate">Combined Today's Sales</p>
+                <span class="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                    <i class="fas fa-bolt text-xs"></i>
+                </span>
+            </div>
+            <p class="text-lg sm:text-xl font-black text-slate-800 dark:text-slate-100 tabular-nums break-words leading-tight" title="₹{{ combined_today_sales|floatformat:2 }}">
+                ₹{{ combined_today_sales|floatformat:2 }}
+            </p>
+        </div>
+
+        <div class="glass-card min-w-0 p-5 rounded-2xl border border-slate-200/70 dark:border-slate-800 shadow-sm hover:shadow-md transition-all relative overflow-hidden">
+            <div class="flex items-center justify-between gap-2 mb-2">
+                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider truncate">Combined Revenue</p>
+                <span class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <i class="fas fa-indian-rupee-sign text-xs"></i>
+                </span>
+            </div>
+            <p class="text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums break-words leading-tight" title="₹{{ combined_revenue|floatformat:2 }}">
+                ₹{{ combined_revenue|floatformat:2 }}
+            </p>
+        </div>
+
+        <div class="glass-card min-w-0 p-5 rounded-2xl border border-slate-200/70 dark:border-slate-800 shadow-sm hover:shadow-md transition-all relative overflow-hidden">
+            <div class="flex items-center justify-between gap-2 mb-2">
+                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider truncate">Total Invoices</p>
+                <span class="w-8 h-8 rounded-xl bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+                    <i class="fas fa-file-invoice text-xs"></i>
+                </span>
+            </div>
+            <p class="text-lg sm:text-xl font-black text-indigo-600 dark:text-indigo-400 tabular-nums break-words leading-tight" title="{{ combined_invoices }}">
+                {{ combined_invoices }}
+            </p>
+        </div>
+
+        <div class="glass-card min-w-0 p-5 rounded-2xl border border-slate-200/70 dark:border-slate-800 shadow-sm hover:shadow-md transition-all relative overflow-hidden">
+            <div class="flex items-center justify-between gap-2 mb-2">
+                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider truncate">Total Catalog Items</p>
+                <span class="w-8 h-8 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                    <i class="fas fa-boxes-stacked text-xs"></i>
+                </span>
+            </div>
+            <p class="text-lg sm:text-xl font-black text-slate-800 dark:text-slate-100 tabular-nums break-words leading-tight" title="{{ combined_products }}">
+                {{ combined_products }}
+            </p>
+        </div>
+
+        <div class="glass-card min-w-0 p-5 rounded-2xl border border-slate-200/70 dark:border-slate-800 shadow-sm hover:shadow-md transition-all relative overflow-hidden">
+            <div class="flex items-center justify-between gap-2 mb-2">
+                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider truncate">Low Stock Alerts</p>
+                <span class="w-8 h-8 rounded-xl {% if combined_low_stock > 0 %}bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400{% else %}bg-slate-100 dark:bg-slate-800 text-slate-500{% endif %} flex items-center justify-center shrink-0">
+                    <i class="fas fa-triangle-exclamation text-xs"></i>
+                </span>
+            </div>
+            <p class="text-lg sm:text-xl font-black {% if combined_low_stock > 0 %}text-rose-600 dark:text-rose-400{% else %}text-slate-800 dark:text-slate-100{% endif %} tabular-nums break-words leading-tight" title="{{ combined_low_stock }}">
+                {{ combined_low_stock }}
+            </p>
+        </div>
+    </div>
+
+    <!-- Branch Graphical Analytics (100% Dynamic, Starts from 0) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
+        <!-- Revenue & Today's Sales by Branch -->
+        <div class="lg:col-span-7 glass-card min-w-0 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                    <h2 class="text-base font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                            <i class="fas fa-chart-column text-xs"></i>
+                        </span>
+                        Revenue &amp; Today's Sales by Branch
+                    </h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Live comparison across Head Branch and all Sub-Branches</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                    {% if combined_revenue == 0 %}Fresh (₹0.00){% else %}Live DB{% endif %}
+                </span>
+            </div>
+            <div class="overflow-x-auto pb-1">
+                <div class="relative h-64 w-full">
+                    <canvas id="branchRevenueChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Catalog, Invoices & Low Stock by Branch -->
+        <div class="lg:col-span-5 glass-card min-w-0 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                    <h2 class="text-base font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                            <i class="fas fa-chart-bar text-xs"></i>
+                        </span>
+                        Inventory &amp; Activity Breakdown
+                    </h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Products, Invoices &amp; Low Stock per branch</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                    {% if combined_products == 0 and combined_invoices == 0 %}Fresh (0){% else %}Live DB{% endif %}
+                </span>
+            </div>
+            <div class="overflow-x-auto pb-1">
+                <div class="relative h-64 w-full">
+                    <canvas id="branchOperationsChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Branches List -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 class="text-sm font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider">All Branches ({{ branch_stats|length }})</h2>
+        <div class="relative w-full sm:w-72">
+            <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="text" id="branchCardsSearch" placeholder="Filter branches by name, phone, city..."
+                class="w-full pl-9 pr-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-indigo-500">
+        </div>
+    </div>
+    <div id="branchesCardsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        {% for item in branch_stats %}
+        <div class="group glass-card min-w-0 rounded-3xl border {% if item.branch.id == active_branch_id %}border-indigo-500/80 ring-2 ring-indigo-500/20 shadow-xl shadow-indigo-500/10{% elif item.is_head %}border-indigo-200/80 dark:border-indigo-900/60 shadow-lg{% else %}border-slate-200/80 dark:border-slate-800 shadow-md{% endif %} hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between overflow-hidden relative">
+            <!-- Top Accent Bar -->
+            <div class="h-1.5 w-full {% if item.is_head %}bg-gradient-to-r from-indigo-600 via-violet-500 to-purple-500{% else %}bg-gradient-to-r from-sky-500 via-cyan-500 to-teal-400{% endif %}"></div>
+
+            <div class="p-6 flex-1 flex flex-col justify-between">
+                <div>
+                    <!-- Card Header -->
+                    <div class="flex items-start gap-3.5 mb-4">
+                        {% if item.branch.logo_src %}
+                        <div class="w-11 h-11 rounded-2xl overflow-hidden flex items-center justify-center shrink-0 shadow-md border border-slate-200 dark:border-slate-700 bg-white">
+                            <img src="{{ item.branch.logo_src }}" alt="{{ item.branch.name }}" class="w-full h-full object-contain p-1">
+                        </div>
+                        {% else %}
+                        <div class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-md {% if item.is_head %}bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-indigo-500/25{% else %}bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-sky-500/25{% endif %}">
+                            <i class="fas {% if item.is_head %}fa-crown{% else %}fa-code-branch{% endif %} text-base"></i>
+                        </div>
+                        {% endif %}
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                                {% if item.is_head %}
+                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 uppercase tracking-wider">
+                                    Head Branch
+                                </span>
+                                {% else %}
+                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300 uppercase tracking-wider">
+                                    Sub-Branch
+                                </span>
+                                {% endif %}
+                                {% if item.branch.id == active_branch_id %}
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 uppercase tracking-wider">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                    Active Context
+                                </span>
+                                {% endif %}
+                            </div>
+                            <h3 class="text-lg font-extrabold text-slate-800 dark:text-slate-100 truncate" title="{{ item.branch.name }}">
+                                {{ item.branch.name }}
+                            </h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                                <i class="fas fa-phone text-[10px] mr-1 opacity-60"></i>{% if item.branch.phone %}{{ item.branch.phone }}{% else %}No phone{% endif %}
+                                {% if item.branch.gstin %} • GSTIN: {{ item.branch.gstin }}{% endif %}
+                            </p>
+                        </div>
+                    </div>
+
+                    {% if item.branch.address %}
+                    <div class="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400 bg-slate-50/90 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 p-3 rounded-2xl mb-4">
+                        <i class="fas fa-location-dot text-slate-400 mt-0.5 shrink-0"></i>
+                        <p class="whitespace-pre-line leading-relaxed break-words min-w-0">{{ item.branch.address }}</p>
+                    </div>
+                    {% endif %}
+
+                    <!-- Branch Metrics (2x2 Grid, Overflow-safe for 6+ digits) -->
+                    <div class="grid grid-cols-2 gap-3 mb-5">
+                        <div class="min-w-0 p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/50">
+                            <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">Today's Sales</span>
+                            <span class="block text-sm sm:text-base font-black text-slate-800 dark:text-slate-100 mt-1 tabular-nums break-words leading-tight" title="₹{{ item.today_sales|floatformat:2 }}">
+                                ₹{{ item.today_sales|floatformat:2 }}
+                            </span>
+                        </div>
+
+                        <div class="min-w-0 p-3.5 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-100/80 dark:border-emerald-900/40">
+                            <span class="block text-[10px] font-bold text-emerald-600/80 dark:text-emerald-400/80 uppercase tracking-wider truncate">Total Revenue</span>
+                            <span class="block text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums break-words leading-tight" title="₹{{ item.total_revenue|floatformat:2 }}">
+                                ₹{{ item.total_revenue|floatformat:2 }}
+                            </span>
+                        </div>
+
+                        <div class="min-w-0 p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/50 flex flex-col justify-between gap-1.5">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">Products</span>
+                                <span class="text-sm font-black text-slate-800 dark:text-slate-100 tabular-nums break-all text-right">{{ item.products_count }}</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-1 pt-1 border-t border-slate-200/70 dark:border-slate-700/60">
+                                <span class="text-[10px] font-semibold text-slate-400 truncate">Low Stock</span>
+                                <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums {% if item.low_stock_count > 0 %}bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400{% else %}bg-slate-200/70 text-slate-600 dark:bg-slate-700 dark:text-slate-300{% endif %}">
+                                    {{ item.low_stock_count }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="min-w-0 p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/50 flex flex-col justify-between gap-1.5">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">Invoices</span>
+                                <span class="text-sm font-black text-indigo-600 dark:text-indigo-400 tabular-nums break-all text-right">{{ item.invoices_count }}</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-1 pt-1 border-t border-slate-200/70 dark:border-slate-700/60">
+                                <span class="text-[10px] font-semibold text-slate-400 truncate">Cashiers</span>
+                                <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums bg-slate-200/70 text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                                    {{ item.cashiers_count }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="flex items-center gap-2 pt-4 border-t border-slate-100 dark:border-slate-800">
+                    <a href="{% url 'switch_branch' item.branch.id %}"
+                        class="flex-1 py-2.5 px-4 rounded-xl font-bold text-xs text-center transition-all flex items-center justify-center gap-2 {% if item.branch.id == active_branch_id %}bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25 hover:opacity-95{% else %}bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-600 hover:text-white dark:hover:bg-indigo-600{% endif %}">
+                        <i class="fas fa-exchange-alt"></i>
+                        <span>{% if item.branch.id == active_branch_id %}Open Dashboard{% else %}Switch &amp; Manage{% endif %}</span>
+                    </a>
+
+                    {% if not item.is_head %}
+                    <form method="POST" action="{% url 'delete_sub_branch' item.branch.id %}" onsubmit="return confirm('Delete sub-branch {{ item.branch.name|escapejs }}? All branch-specific products, invoices, and logins will be permanently removed.');">
+                        {% csrf_token %}
+                        <button type="submit" class="px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-600 hover:text-white dark:hover:bg-rose-600 text-xs font-bold transition-colors" title="Delete Sub-Branch">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Branch-Wise Profit & Loss (P&L) -->
+    <div class="mt-10 glass-card rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-lg p-6 sm:p-7">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <div>
+                <h2 class="text-lg font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                        <i class="fas fa-money-bill-trend-up text-sm"></i>
+                    </span>
+                    Branch-Wise Profit &amp; Loss (P&amp;L)
+                </h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Live sales, GST collected, procurement purchases, net profit, and margin per branch.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+                <span class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 tabular-nums">
+                    Sales: ₹{{ combined_revenue|floatformat:2 }}
+                </span>
+                <span class="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 tabular-nums">
+                    Purchases: ₹{{ combined_purchases|floatformat:2 }}
+                </span>
+                <span class="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 tabular-nums">
+                    GST: ₹{{ combined_tax|floatformat:2 }}
+                </span>
+                <span class="px-3 py-1.5 rounded-xl {% if combined_profit >= 0 %}bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400{% else %}bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400{% endif %} tabular-nums">
+                    Net Profit: ₹{{ combined_profit|floatformat:2 }} ({{ combined_margin|floatformat:1 }}%)
+                </span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-6">
+            <!-- P&L Table (Full Width) -->
+            <div class="flex flex-col gap-3 min-w-0">
+                <div class="relative w-full sm:w-64">
+                    <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[11px]"></i>
+                    <input type="text" id="branchPnlSearch" placeholder="Filter P&L by branch..."
+                        class="w-full pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-emerald-500">
+                </div>
+                <div class="overflow-x-auto overflow-y-auto max-h-[380px] rounded-2xl border border-slate-100 dark:border-slate-800">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800 shadow-sm">
+                            <tr class="text-slate-500 dark:text-slate-400 text-[11px] font-bold uppercase tracking-wider">
+                                <th class="py-3 px-4 whitespace-nowrap">Branch</th>
+                                <th class="py-3 px-4 text-right whitespace-nowrap">Gross Sales</th>
+                                <th class="py-3 px-4 text-right whitespace-nowrap">GST</th>
+                                <th class="py-3 px-4 text-right whitespace-nowrap">Purchases</th>
+                                <th class="py-3 px-4 text-right whitespace-nowrap">Net Profit</th>
+                                <th class="py-3 px-4 text-right whitespace-nowrap">Margin</th>
+                            </tr>
+                        </thead>
+                        <tbody id="branchPnlBody" class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                            {% for item in branch_stats %}
+                            <tr class="pnl-row hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                                <td class="py-3.5 px-4 font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">
+                                    <div class="flex items-center gap-2">
+                                        <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase shrink-0 {% if item.is_head %}bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300{% else %}bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300{% endif %}">
+                                            {% if item.is_head %}Head{% else %}Sub{% endif %}
+                                        </span>
+                                        <span class="max-w-[160px] truncate" title="{{ item.branch.name }}">{{ item.branch.name }}</span>
+                                    </div>
+                                </td>
+                                <td class="py-3.5 px-4 text-right font-bold text-slate-700 dark:text-slate-200 tabular-nums whitespace-nowrap">₹{{ item.total_revenue|floatformat:2 }}</td>
+                                <td class="py-3.5 px-4 text-right font-semibold text-indigo-600 dark:text-indigo-400 tabular-nums whitespace-nowrap">₹{{ item.total_tax|floatformat:2 }}</td>
+                                <td class="py-3.5 px-4 text-right font-semibold text-rose-600 dark:text-rose-400 tabular-nums whitespace-nowrap">₹{{ item.total_purchases|floatformat:2 }}</td>
+                                <td class="py-3.5 px-4 text-right font-extrabold tabular-nums whitespace-nowrap {% if item.net_profit >= 0 %}text-emerald-600 dark:text-emerald-400{% else %}text-rose-600 dark:text-rose-400{% endif %}">
+                                    ₹{{ item.net_profit|floatformat:2 }}
+                                </td>
+                                <td class="py-3.5 px-4 text-right font-bold tabular-nums whitespace-nowrap text-slate-600 dark:text-slate-300">{{ item.profit_margin|floatformat:1 }}%</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- P&L Comparison Chart (Full Width) -->
+            <div class="min-w-0 bg-slate-50/60 dark:bg-slate-800/30 rounded-2xl border border-slate-100 dark:border-slate-800 p-4 sm:p-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Sales vs Purchases vs Net Profit</p>
+                    {% if branch_stats|length > 5 %}
+                    <span class="text-[11px] font-semibold text-slate-400"><i class="fas fa-arrows-left-right mr-1"></i> Scroll horizontally to view all {{ branch_stats|length }} branches</span>
+                    {% endif %}
+                </div>
+                <div class="overflow-x-auto pb-1">
+                    <div class="relative h-72 w-full">
+                        <canvas id="branchPnlChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Branch-Wise Periodical Analytics -->
+    <div class="mt-8 glass-card rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-lg p-6 sm:p-7">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <div>
+                <h2 class="text-lg font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                        <i class="fas fa-chart-pie text-sm"></i>
+                    </span>
+                    Branch-Wise Periodical Analytics
+                </h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Compare Weekly, Monthly, Quarterly, and Yearly sales across branches and combined.</p>
+            </div>
+
+            <!-- Period Tabs -->
+            <div class="inline-flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700">
+                <button type="button" onclick="switchBranchPeriodTab('weekly')" id="tab-btn-weekly"
+                    class="branch-period-tab px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm transition-all">
+                    Weekly
+                </button>
+                <button type="button" onclick="switchBranchPeriodTab('monthly')" id="tab-btn-monthly"
+                    class="branch-period-tab px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 transition-all">
+                    Monthly
+                </button>
+                <button type="button" onclick="switchBranchPeriodTab('quarterly')" id="tab-btn-quarterly"
+                    class="branch-period-tab px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 transition-all">
+                    Quarterly
+                </button>
+                <button type="button" onclick="switchBranchPeriodTab('yearly')" id="tab-btn-yearly"
+                    class="branch-period-tab px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 transition-all">
+                    Yearly
+                </button>
+            </div>
+        </div>
+
+        <!-- Per-Branch Current Period Comparison -->
+        <div class="mb-6">
+            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Current Period Performance by Branch</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[340px] overflow-y-auto pr-1">
+                {% for item in branch_stats %}
+                <div class="p-4 rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700/60">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <span class="font-bold text-sm text-slate-800 dark:text-slate-100 truncate">{{ item.branch.name }}</span>
+                        <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase {% if item.is_head %}bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300{% else %}bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300{% endif %}">
+                            {% if item.is_head %}Head{% else %}Sub{% endif %}
+                        </span>
+                    </div>
+
+                    <div class="period-val-weekly flex items-baseline justify-between">
+                        <span class="text-xs text-slate-500">This Week ({{ item.week_count }} bills)</span>
+                        <span class="text-base font-black text-indigo-600 dark:text-indigo-400 tabular-nums">₹{{ item.week_sales|floatformat:2 }}</span>
+                    </div>
+                    <div class="period-val-monthly hidden flex items-baseline justify-between">
+                        <span class="text-xs text-slate-500">This Month ({{ item.month_count }} bills)</span>
+                        <span class="text-base font-black text-indigo-600 dark:text-indigo-400 tabular-nums">₹{{ item.month_sales|floatformat:2 }}</span>
+                    </div>
+                    <div class="period-val-quarterly hidden flex items-baseline justify-between">
+                        <span class="text-xs text-slate-500">This Quarter ({{ item.quarter_count }} bills)</span>
+                        <span class="text-base font-black text-indigo-600 dark:text-indigo-400 tabular-nums">₹{{ item.quarter_sales|floatformat:2 }}</span>
+                    </div>
+                    <div class="period-val-yearly hidden flex items-baseline justify-between">
+                        <span class="text-xs text-slate-500">This Year ({{ item.year_count }} bills)</span>
+                        <span class="text-base font-black text-indigo-600 dark:text-indigo-400 tabular-nums">₹{{ item.year_sales|floatformat:2 }}</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Periodical Graphical Analytics (Synchronized with Period Tabs) -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            <div class="bg-slate-50/60 dark:bg-slate-800/30 rounded-2xl border border-slate-100 dark:border-slate-800 p-4">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                    <p id="periodBranchChartTitle" class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Branch Sales Comparison (Weekly)</p>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300">By Branch</span>
+                </div>
+                <div class="overflow-x-auto pb-1">
+                    <div class="relative h-60 w-full">
+                        <canvas id="periodBranchBarChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-slate-50/60 dark:bg-slate-800/30 rounded-2xl border border-slate-100 dark:border-slate-800 p-4">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                    <p id="periodTrendChartTitle" class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Combined Periodical Trend (Weekly)</p>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300">All Branches</span>
+                </div>
+                <div class="relative h-60 w-full">
+                    <canvas id="periodTrendLineChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Consolidated Periodical History (All Branches) -->
+        <div>
+            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Consolidated Periodical History (All Branches)</h3>
+
+            <div id="period-panel-weekly" class="branch-period-panel overflow-x-auto rounded-2xl border border-slate-100 dark:border-slate-800">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 dark:bg-slate-800/70 text-slate-500 uppercase font-bold">
+                            <th class="py-3 px-4">Week</th>
+                            <th class="py-3 px-4 text-right">Invoices</th>
+                            <th class="py-3 px-4 text-right">Combined Sales</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        {% for row in periodical_weekly %}
+                        <tr>
+                            <td class="py-3 px-4 font-semibold text-slate-700 dark:text-slate-200">{{ row.period|date:"d M Y" }} – {{ row.week_end|date:"d M Y" }}</td>
+                            <td class="py-3 px-4 text-right font-bold tabular-nums">{{ row.count }}</td>
+                            <td class="py-3 px-4 text-right font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">₹{{ row.total|floatformat:2 }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="py-6 text-center text-slate-400">No weekly sales recorded yet (0).</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="period-panel-monthly" class="branch-period-panel hidden overflow-x-auto rounded-2xl border border-slate-100 dark:border-slate-800">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 dark:bg-slate-800/70 text-slate-500 uppercase font-bold">
+                            <th class="py-3 px-4">Month</th>
+                            <th class="py-3 px-4 text-right">Invoices</th>
+                            <th class="py-3 px-4 text-right">Combined Sales</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        {% for row in periodical_monthly %}
+                        <tr>
+                            <td class="py-3 px-4 font-semibold text-slate-700 dark:text-slate-200">{{ row.period|date:"F Y" }}</td>
+                            <td class="py-3 px-4 text-right font-bold tabular-nums">{{ row.count }}</td>
+                            <td class="py-3 px-4 text-right font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">₹{{ row.total|floatformat:2 }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="py-6 text-center text-slate-400">No monthly sales recorded yet (0).</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="period-panel-quarterly" class="branch-period-panel hidden overflow-x-auto rounded-2xl border border-slate-100 dark:border-slate-800">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 dark:bg-slate-800/70 text-slate-500 uppercase font-bold">
+                            <th class="py-3 px-4">Quarter Start</th>
+                            <th class="py-3 px-4 text-right">Invoices</th>
+                            <th class="py-3 px-4 text-right">Combined Sales</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        {% for row in periodical_quarterly %}
+                        <tr>
+                            <td class="py-3 px-4 font-semibold text-slate-700 dark:text-slate-200">{{ row.period|date:"M Y" }} Quarter</td>
+                            <td class="py-3 px-4 text-right font-bold tabular-nums">{{ row.count }}</td>
+                            <td class="py-3 px-4 text-right font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">₹{{ row.total|floatformat:2 }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="py-6 text-center text-slate-400">No quarterly sales recorded yet (0).</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="period-panel-yearly" class="branch-period-panel hidden overflow-x-auto rounded-2xl border border-slate-100 dark:border-slate-800">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 dark:bg-slate-800/70 text-slate-500 uppercase font-bold">
+                            <th class="py-3 px-4">Year</th>
+                            <th class="py-3 px-4 text-right">Invoices</th>
+                            <th class="py-3 px-4 text-right">Combined Sales</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        {% for row in periodical_yearly %}
+                        <tr>
+                            <td class="py-3 px-4 font-semibold text-slate-700 dark:text-slate-200">{{ row.period|date:"Y" }}</td>
+                            <td class="py-3 px-4 text-right font-bold tabular-nums">{{ row.count }}</td>
+                            <td class="py-3 px-4 text-right font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">₹{{ row.total|floatformat:2 }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="py-6 text-center text-slate-400">No yearly sales recorded yet (0).</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create Sub-Branch Modal -->
+<div id="createBranchModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-2xl p-6 sm:p-8 my-8">
+        <div class="flex items-center justify-between mb-6">
+            <div>
+                <h2 class="text-xl font-extrabold text-slate-800 dark:text-slate-100">Create New Sub-Branch</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Inherits your {{ head_business.effective_plan.name }} subscription automatically. All branch data starts fresh at 0.
+                </p>
+            </div>
+            <button type="button" onclick="document.getElementById('createBranchModal').classList.add('hidden')"
+                class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <form method="POST" action="{% url 'create_sub_branch' %}" enctype="multipart/form-data" class="space-y-4">
+            {% csrf_token %}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1.5">Sub-Branch Name *</label>
+                    <input type="text" name="name" required placeholder="e.g. Anna Nagar Branch"
+                        class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1.5">Phone</label>
+                    <input type="text" name="phone" placeholder="e.g. 9876543210"
+                        class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1.5">Email</label>
+                    <input type="email" name="email" placeholder="branch@store.com"
+                        class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1.5">GSTIN (Optional)</label>
+                    <input type="text" name="gstin" placeholder="15-digit GSTIN"
+                        class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1.5">Branch Logo (Optional)</label>
+                    <input type="file" name="logo" accept="image/*"
+                        class="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 dark:file:bg-indigo-950/60 dark:file:text-indigo-300 hover:file:bg-indigo-100">
+                </div>
+            </div>
+
+            <!-- Structured 2-line Address -->
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
+                <p class="text-xs font-bold text-slate-500 uppercase mb-2">Branch Address</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input type="text" name="address_line_1" placeholder="Door No. / Building / Street"
+                        class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                    <input type="text" name="address_line_2" placeholder="Area / Locality"
+                        class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+                    <input type="text" name="city" placeholder="City"
+                        class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                    <input type="text" name="state" placeholder="State"
+                        class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                    <input type="text" name="pincode" placeholder="Pincode"
+                        class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                </div>
+            </div>
+
+            <!-- Optional Dedicated Sub-Branch Admin Login -->
+            <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
+                <p class="text-xs font-bold text-slate-500 uppercase mb-1">Optional Branch Manager Login</p>
+                <p class="text-[11px] text-slate-400 mb-2.5">Leave blank if you will manage this branch directly by switching from your Head Branch account.</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input type="text" name="admin_username" placeholder="Branch Admin Username"
+                        class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                    <div class="relative">
+                        <input type="password" id="subBranchAdminPassword" name="admin_password" placeholder="Password (min 6 chars)"
+                            class="w-full pl-4 pr-10 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                        <button type="button" onclick="const inp = document.getElementById('subBranchAdminPassword'); const ico = this.querySelector('i'); if (inp.type === 'password') { inp.type = 'text'; ico.classList.replace('fa-eye', 'fa-eye-slash'); } else { inp.type = 'password'; ico.classList.replace('fa-eye-slash', 'fa-eye'); }"
+                            class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 focus:outline-none" title="Show/Hide Password">
+                            <i class="fas fa-eye text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-3 pt-4">
+                <button type="button" onclick="document.getElementById('createBranchModal').classList.add('hidden')"
+                    class="px-5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-sm font-bold">
+                    Cancel
+                </button>
+                <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-lg shadow-indigo-500/25">
+                    Create Sub-Branch
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const chartData = {{ branch_chart_data_json|safe }};
+    const isDark = document.documentElement.classList.contains('dark');
+    const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(148, 163, 184, 0.18)';
+    const textColor = isDark ? '#94a3b8' : '#64748b';
+
+    const revCtx = document.getElementById('branchRevenueChart');
+    const branchCount = chartData.labels.length;
+    const dynamicCategoryPct = Math.min(0.75, Math.max(0.24, branchCount * 0.14));
+
+    function sizeBranchChartCanvas(canvasEl, count, pxPerBranch) {
+        if (!canvasEl || !canvasEl.parentElement) return;
+        if (count > 5) {
+            canvasEl.parentElement.style.minWidth = `${count * pxPerBranch}px`;
+        }
+    }
+
+    sizeBranchChartCanvas(revCtx, branchCount, 120);
+    sizeBranchChartCanvas(document.getElementById('branchOperationsChart'), branchCount, 125);
+    sizeBranchChartCanvas(document.getElementById('branchPnlChart'), branchCount, 125);
+    sizeBranchChartCanvas(document.getElementById('periodBranchBarChart'), branchCount, 95);
+
+    // Search filters for 10+ branches
+    const branchCardsSearch = document.getElementById('branchCardsSearch');
+    const branchesCardsGrid = document.getElementById('branchesCardsGrid');
+    if (branchCardsSearch && branchesCardsGrid) {
+        branchCardsSearch.addEventListener('input', function () {
+            const q = this.value.trim().toLowerCase();
+            Array.from(branchesCardsGrid.children).forEach(card => {
+                card.classList.toggle('hidden', q && !card.textContent.toLowerCase().includes(q));
+            });
+        });
+    }
+
+    const branchPnlSearch = document.getElementById('branchPnlSearch');
+    const branchPnlBody = document.getElementById('branchPnlBody');
+    if (branchPnlSearch && branchPnlBody) {
+        branchPnlSearch.addEventListener('input', function () {
+            const q = this.value.trim().toLowerCase();
+            branchPnlBody.querySelectorAll('tr.pnl-row').forEach(row => {
+                row.classList.toggle('hidden', q && !row.textContent.toLowerCase().includes(q));
+            });
+        });
+    }
+    if (revCtx && typeof Chart !== 'undefined') {
+        const hasSalesData = chartData.total_revenue.some(v => v > 0) || chartData.today_sales.some(v => v > 0);
+        new Chart(revCtx.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: chartData.labels,
+                datasets: [
+                    {
+                        label: 'Total Revenue (₹)',
+                        data: chartData.total_revenue,
+                        backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                        borderColor: '#10b981',
+                        borderWidth: 1,
+                        borderRadius: 8,
+                        maxBarThickness: 36,
+                        categoryPercentage: dynamicCategoryPct,
+                        barPercentage: 0.88,
+                    },
+                    {
+                        label: "Today's Sales (₹)",
+                        data: chartData.today_sales,
+                        backgroundColor: 'rgba(99, 102, 241, 0.85)',
+                        borderColor: '#6366f1',
+                        borderWidth: 1,
+                        borderRadius: 8,
+                        maxBarThickness: 36,
+                        categoryPercentage: dynamicCategoryPct,
+                        barPercentage: 0.88,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: { color: textColor, usePointStyle: true, boxWidth: 8, font: { size: 11, weight: 'bold' } }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: ctx => `${ctx.dataset.label}: ₹${Number(ctx.parsed.y || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: textColor, font: { size: 11, weight: '600' } }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        suggestedMax: hasSalesData ? undefined : 100,
+                        grid: { color: gridColor },
+                        ticks: {
+                            color: textColor,
+                            font: { size: 11 },
+                            callback: val => '₹' + Number(val).toLocaleString('en-IN')
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    const opsCtx = document.getElementById('branchOperationsChart');
+    if (opsCtx && typeof Chart !== 'undefined') {
+        const hasOpsData = chartData.products.some(v => v > 0) || chartData.invoices.some(v => v > 0) || chartData.low_stock.some(v => v > 0);
+        new Chart(opsCtx.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: chartData.labels,
+                datasets: [
+                    {
+                        label: 'Products',
+                        data: chartData.products,
+                        backgroundColor: 'rgba(14, 165, 233, 0.85)',
+                        borderColor: '#0ea5e9',
+                        borderWidth: 1,
+                        borderRadius: 8,
+                        maxBarThickness: 30,
+                        categoryPercentage: dynamicCategoryPct,
+                        barPercentage: 0.88,
+                    },
+                    {
+                        label: 'Invoices',
+                        data: chartData.invoices,
+                        backgroundColor: 'rgba(139, 92, 246, 0.85)',
+                        borderColor: '#8b5cf6',
+                        borderWidth: 1,
+                        borderRadius: 8,
+                        maxBarThickness: 30,
+                        categoryPercentage: dynamicCategoryPct,
+                        barPercentage: 0.88,
+                    },
+                    {
+                        label: 'Low Stock',
+                        data: chartData.low_stock,
+                        backgroundColor: 'rgba(244, 63, 94, 0.85)',
+                        borderColor: '#f43f5e',
+                        borderWidth: 1,
+                        borderRadius: 8,
+                        maxBarThickness: 30,
+                        categoryPercentage: dynamicCategoryPct,
+                        barPercentage: 0.88,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: { color: textColor, usePointStyle: true, boxWidth: 8, font: { size: 11, weight: 'bold' } }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: ctx => `${ctx.dataset.label}: ${Number(ctx.parsed.y || 0).toLocaleString('en-IN')}`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: textColor, font: { size: 11, weight: '600' } }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        suggestedMax: hasOpsData ? undefined : 10,
+                        grid: { color: gridColor },
+                        ticks: {
+                            color: textColor,
+                            precision: 0,
+                            font: { size: 11 }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    const pnlCtx = document.getElementById('branchPnlChart');
+    if (pnlCtx && typeof Chart !== 'undefined') {
+        const hasPnlData = chartData.total_revenue.some(v => v > 0) || chartData.purchases.some(v => v > 0);
+        new Chart(pnlCtx.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: chartData.labels,
+                datasets: [
+                    {
+                        label: 'Gross Sales (₹)',
+                        data: chartData.total_revenue,
+                        backgroundColor: 'rgba(99, 102, 241, 0.85)',
+                        borderColor: '#6366f1',
+                        borderWidth: 1,
+                        borderRadius: 8,
+                        maxBarThickness: 28,
+                        categoryPercentage: dynamicCategoryPct,
+                        barPercentage: 0.88,
+                    },
+                    {
+                        label: 'Purchases (₹)',
+                        data: chartData.purchases,
+                        backgroundColor: 'rgba(244, 63, 94, 0.85)',
+                        borderColor: '#f43f5e',
+                        borderWidth: 1,
+                        borderRadius: 8,
+                        maxBarThickness: 28,
+                        categoryPercentage: dynamicCategoryPct,
+                        barPercentage: 0.88,
+                    },
+                    {
+                        label: 'Net Profit (₹)',
+                        data: chartData.net_profit,
+                        backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                        borderColor: '#10b981',
+                        borderWidth: 1,
+                        borderRadius: 8,
+                        maxBarThickness: 28,
+                        categoryPercentage: dynamicCategoryPct,
+                        barPercentage: 0.88,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: { color: textColor, usePointStyle: true, boxWidth: 8, font: { size: 11, weight: 'bold' } }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: ctx => `${ctx.dataset.label}: ₹${Number(ctx.parsed.y || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: textColor, font: { size: 11, weight: '600' } }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        suggestedMax: hasPnlData ? undefined : 100,
+                        grid: { color: gridColor },
+                        ticks: {
+                            color: textColor,
+                            font: { size: 11 },
+                            callback: val => '₹' + Number(val).toLocaleString('en-IN')
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // Periodical Charts (Weekly / Monthly / Quarterly / Yearly)
+    window._periodicalData = {{ periodical_chart_data_json|safe }};
+    window._periodBranchChart = null;
+    window._periodTrendChart = null;
+
+    const pBarCtx = document.getElementById('periodBranchBarChart');
+    if (pBarCtx && typeof Chart !== 'undefined') {
+        const initBranchVals = window._periodicalData.per_branch.weekly || [];
+        const hasInitBar = initBranchVals.some(v => v > 0);
+        window._periodBranchChart = new Chart(pBarCtx.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: window._periodicalData.branch_labels,
+                datasets: [{
+                    label: 'Sales (₹)',
+                    data: initBranchVals,
+                    backgroundColor: 'rgba(99, 102, 241, 0.85)',
+                    borderColor: '#6366f1',
+                    borderWidth: 1,
+                    borderRadius: 8,
+                    maxBarThickness: 36,
+                    categoryPercentage: dynamicCategoryPct,
+                    barPercentage: 0.85,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: ctx => `Sales: ₹${Number(ctx.parsed.y || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        }
+                    }
+                },
+                scales: {
+                    x: { grid: { display: false }, ticks: { color: textColor, font: { size: 11, weight: '600' } } },
+                    y: {
+                        beginAtZero: true,
+                        suggestedMax: hasInitBar ? undefined : 100,
+                        grid: { color: gridColor },
+                        ticks: { color: textColor, font: { size: 11 }, callback: val => '₹' + Number(val).toLocaleString('en-IN') }
+                    }
+                }
+            }
+        });
+    }
+
+    const pTrendCtx = document.getElementById('periodTrendLineChart');
+    if (pTrendCtx && typeof Chart !== 'undefined') {
+        const initHist = window._periodicalData.history.weekly || { labels: [], sales: [] };
+        const tLabels = initHist.labels.length ? initHist.labels : ['No Data'];
+        const tSales = initHist.sales.length ? initHist.sales : [0];
+        const hasInitTrend = tSales.some(v => v > 0);
+        window._periodTrendChart = new Chart(pTrendCtx.getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: tLabels,
+                datasets: [{
+                    label: 'Combined Sales (₹)',
+                    data: tSales,
+                    borderColor: '#10b981',
+                    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+                    borderWidth: 2.5,
+                    pointBackgroundColor: '#10b981',
+                    pointRadius: 4,
+                    fill: true,
+                    tension: 0.35,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: ctx => `Combined Sales: ₹${Number(ctx.parsed.y || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        }
+                    }
+                },
+                scales: {
+                    x: { grid: { display: false }, ticks: { color: textColor, font: { size: 11, weight: '600' } } },
+                    y: {
+                        beginAtZero: true,
+                        suggestedMax: hasInitTrend ? undefined : 100,
+                        grid: { color: gridColor },
+                        ticks: { color: textColor, font: { size: 11 }, callback: val => '₹' + Number(val).toLocaleString('en-IN') }
+                    }
+                }
+            }
+        });
+    }
+});
+
+function switchBranchPeriodTab(period) {
+    ['weekly', 'monthly', 'quarterly', 'yearly'].forEach(p => {
+        const btn = document.getElementById('tab-btn-' + p);
+        const panel = document.getElementById('period-panel-' + p);
+        if (btn) {
+            if (p === period) {
+                btn.classList.add('bg-white', 'dark:bg-slate-900', 'text-indigo-600', 'dark:text-indigo-400', 'shadow-sm');
+                btn.classList.remove('text-slate-600', 'dark:text-slate-300');
+            } else {
+                btn.classList.remove('bg-white', 'dark:bg-slate-900', 'text-indigo-600', 'dark:text-indigo-400', 'shadow-sm');
+                btn.classList.add('text-slate-600', 'dark:text-slate-300');
+            }
+        }
+        if (panel) panel.classList.toggle('hidden', p !== period);
+        document.querySelectorAll('.period-val-' + p).forEach(el => {
+            el.classList.toggle('hidden', p !== period);
+        });
+    });
+
+    const capPeriod = period.charAt(0).toUpperCase() + period.slice(1);
+    const barTitle = document.getElementById('periodBranchChartTitle');
+    const trendTitle = document.getElementById('periodTrendChartTitle');
+    if (barTitle) barTitle.textContent = `Branch Sales Comparison (${capPeriod})`;
+    if (trendTitle) trendTitle.textContent = `Combined Periodical Trend (${capPeriod})`;
+
+    if (window._periodicalData) {
+        if (window._periodBranchChart) {
+            const vals = window._periodicalData.per_branch[period] || [];
+            window._periodBranchChart.data.datasets[0].data = vals;
+            window._periodBranchChart.options.scales.y.suggestedMax = vals.some(v => v > 0) ? undefined : 100;
+            window._periodBranchChart.update();
+        }
+        if (window._periodTrendChart) {
+            const hist = window._periodicalData.history[period] || { labels: [], sales: [] };
+            const labels = hist.labels.length ? hist.labels : ['No Data'];
+            const sales = hist.sales.length ? hist.sales : [0];
+            window._periodTrendChart.data.labels = labels;
+            window._periodTrendChart.data.datasets[0].data = sales;
+            window._periodTrendChart.options.scales.y.suggestedMax = sales.some(v => v > 0) ? undefined : 100;
+            window._periodTrendChart.update();
+        }
+    }
+}
+</script>
+{% endblock %}

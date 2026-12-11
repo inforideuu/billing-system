@@ -69,7 +69,11 @@
                             <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">
                                 <i class="fas fa-lock"></i>
                             </span>
-                            <input type="password" name="password" required placeholder="••••••••" class="w-full pl-11 pr-4 py-3 border border-slate-200 rounded-2xl text-sm font-medium transition-all focus:ring-2 focus:ring-rose-500 focus:border-transparent bg-white/70 focus:bg-white focus:outline-none shadow-inner-sm">
+                            <input type="password" id="cashierPassword" name="password" required placeholder="••••••••" class="w-full pl-11 pr-11 py-3 border border-slate-200 rounded-2xl text-sm font-medium transition-all focus:ring-2 focus:ring-rose-500 focus:border-transparent bg-white/70 focus:bg-white focus:outline-none shadow-inner-sm">
+                            <button type="button" onclick="togglePasswordVisibility('cashierPassword', this)" aria-label="Toggle password visibility"
+                                class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none transition-colors p-1">
+                                <i class="fas fa-eye text-sm"></i>
+                            </button>
                         </div>
                         <p class="text-[11px] text-slate-400 mt-1.5 ml-1">Give your staff a secure password to access their terminal dashboard.</p>
                     </div>

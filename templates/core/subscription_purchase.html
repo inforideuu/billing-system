@@ -16,7 +16,7 @@
             </p>
             <div class="flex flex-wrap items-center gap-3 mt-4">
                 <span class="px-3 py-1 bg-indigo-50 text-indigo-600 text-xs font-black rounded-full uppercase tracking-wider">
-                    Current Plan: {{ business.subscription_plan.name|default:"No Active Plan" }}
+                    Current Plan: {{ business.subscription_plan.name|default:"No Active Plan" }}{% if business.is_on_trial %} (Free Trial){% endif %}
                 </span>
                 <span class="px-3 py-1 {% if business.is_subscription_active %}bg-emerald-50 text-emerald-600{% else %}bg-rose-50 text-rose-600{% endif %} text-xs font-black rounded-full uppercase tracking-wider">
                     Status: {% if business.is_subscription_active %}Active{% else %}Expired / Suspended{% endif %}
@@ -37,7 +37,7 @@
 </div>
 
 <!-- Duration Selector Toggle -->
-<div class="flex justify-center mb-10 animate-slide-up">
+<div class="flex justify-center mb-6 animate-slide-up">
     <div class="inline-flex bg-slate-100 p-1.5 rounded-2xl border border-slate-200 shadow-inner">
         <button onclick="selectDuration(3)" id="btn-dur-3" class="px-6 py-2.5 rounded-xl font-bold text-sm transition-all bg-white text-indigo-600 shadow-sm">
             3 Months
@@ -51,8 +51,40 @@
     </div>
 </div>
 
+<!-- Coupon Code Bar -->
+<div class="max-w-2xl mx-auto mb-10 animate-slide-up">
+    <div class="glass-card rounded-2xl p-5 border border-indigo-100 shadow-sm">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div class="flex-1 relative">
+                <i class="fas fa-ticket-alt absolute left-3.5 top-1/2 -translate-y-1/2 text-indigo-400"></i>
+                <input type="text" id="couponCodeInput" placeholder="Have a coupon code? Enter here (e.g. SAVE20)"
+                       class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono uppercase focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white">
+            </div>
+            <button type="button" onclick="applyCouponCode()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition-all shadow-sm">
+                Apply Coupon
+            </button>
+            <button type="button" id="clearCouponBtn" onclick="clearCouponCode()" class="hidden px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-xl transition-all">
+                Remove
+            </button>
+        </div>
+        <div id="couponStatusMsg" class="hidden mt-2.5 text-xs font-semibold"></div>
+        {% if available_coupons %}
+        <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
+            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Available Coupons:</span>
+            {% for c in available_coupons %}
+            <button type="button" onclick="pickCoupon('{{ c.code }}')"
+                    class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold font-mono transition-colors"
+                    title="{{ c.description|default:'One-time use coupon' }}">
+                {{ c.code }} ({% if c.discount_type == 'PERCENTAGE' %}{{ c.discount_value|floatformat:0 }}% OFF{% else %}₹{{ c.discount_value|floatformat:0 }} OFF{% endif %})
+            </button>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
 <!-- Pricing Tiers Grid -->
-<div class="grid grid-cols-1 md:grid-cols-3 gap-6 animate-slide-up delay-100 mb-12">
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 animate-slide-up delay-100 mb-12">
     {% for plan in plans %}
     <div class="plan-card glass-card rounded-3xl border {% if business.subscription_plan == plan %}border-indigo-400 ring-2 ring-indigo-400/25{% else %}border-slate-150{% endif %} hover:border-indigo-300 transition-all p-8 shadow-sm hover:shadow-lg relative flex flex-col justify-between overflow-hidden"
          data-price-3="{{ plan.price_3_months }}"
@@ -142,6 +174,17 @@
                         {% endif %}
                     </span>
                 </div>
+
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-slate-500 font-medium"><i class="fas fa-code-branch text-slate-400 mr-2"></i> Multi-Branch</span>
+                    <span class="font-bold text-slate-700 text-xs">
+                        {% if plan.has_multi_branch %}
+                        <i class="fas fa-check text-emerald-500 mr-1"></i> {% if plan.max_branches == -1 %}Unlimited{% else %}Up to {{ plan.max_branches }}{% endif %}
+                        {% else %}
+                        <i class="fas fa-times text-slate-300"></i>
+                        {% endif %}
+                    </span>
+                </div>
             </div>
         </div>
         
@@ -156,22 +199,26 @@
 
 <script>
 let activeDuration = 3;
+let appliedCoupon = null; // { code, discount_type, discount_value }
 
-function selectDuration(months) {
-    activeDuration = months;
-    
-    // Toggle active button classes
-    const durations = [3, 6, 12];
-    durations.forEach(d => {
-        const btn = document.getElementById('btn-dur-' + d);
-        if (d === months) {
-            btn.className = "px-6 py-2.5 rounded-xl font-bold text-sm transition-all bg-white text-indigo-600 shadow-sm";
-        } else {
-            btn.className = "px-6 py-2.5 rounded-xl font-bold text-sm transition-all text-slate-600 hover:text-slate-900";
-        }
-    });
+function computeDiscountedPrice(originalPrice) {
+    const orig = parseFloat(originalPrice) || 0;
+    if (!appliedCoupon || orig <= 0) {
+        return { orig, finalPrice: orig, discount: 0 };
+    }
+    const val = parseFloat(appliedCoupon.discount_value) || 0;
+    let discount = 0;
+    if (appliedCoupon.discount_type === 'PERCENTAGE') {
+        discount = Math.round((orig * val / 100) * 100) / 100;
+    } else {
+        discount = Math.round(val * 100) / 100;
+    }
+    discount = Math.max(0, Math.min(discount, orig));
+    const finalPrice = Math.max(0, Math.round((orig - discount) * 100) / 100);
+    return { orig, finalPrice, discount };
+}
 
-    // Update prices, checkout links, and duration text on cards
+function refreshPlanCards() {
     const cards = document.querySelectorAll('.plan-card');
     cards.forEach(card => {
         const price3 = card.getAttribute('data-price-3');
@@ -186,24 +233,103 @@ function selectDuration(months) {
         let selectedPrice = price3;
         let durationText = "Duration: 3 Months";
         
-        if (months === 6) {
+        if (activeDuration === 6) {
             selectedPrice = price6;
             durationText = "Duration: 6 Months";
-        } else if (months === 12) {
+        } else if (activeDuration === 12) {
             selectedPrice = price12;
             durationText = "Duration: 1 Year";
         }
 
+        const calc = computeDiscountedPrice(selectedPrice);
         if (priceDisplay) {
-            priceDisplay.textContent = "₹" + selectedPrice;
+            if (appliedCoupon && calc.discount > 0) {
+                priceDisplay.innerHTML = `<span class="text-base line-through text-slate-400 mr-2">₹${calc.orig.toFixed(2)}</span><span>₹${calc.finalPrice.toFixed(2)}</span>`;
+            } else {
+                priceDisplay.textContent = "₹" + selectedPrice;
+            }
         }
         if (durationLabel) {
             durationLabel.textContent = durationText;
         }
         if (checkoutLink) {
-            checkoutLink.href = baseUrl + "?duration=" + months;
+            let url = baseUrl + "?duration=" + activeDuration;
+            if (appliedCoupon) {
+                url += "&coupon=" + encodeURIComponent(appliedCoupon.code);
+            }
+            checkoutLink.href = url;
         }
     });
+}
+
+function selectDuration(months) {
+    activeDuration = months;
+    const durations = [3, 6, 12];
+    durations.forEach(d => {
+        const btn = document.getElementById('btn-dur-' + d);
+        if (d === months) {
+            btn.className = "px-6 py-2.5 rounded-xl font-bold text-sm transition-all bg-white text-indigo-600 shadow-sm";
+        } else {
+            btn.className = "px-6 py-2.5 rounded-xl font-bold text-sm transition-all text-slate-600 hover:text-slate-900";
+        }
+    });
+    refreshPlanCards();
+}
+
+function pickCoupon(code) {
+    document.getElementById('couponCodeInput').value = code;
+    applyCouponCode();
+}
+
+async function applyCouponCode() {
+    const input = document.getElementById('couponCodeInput');
+    const statusMsg = document.getElementById('couponStatusMsg');
+    const clearBtn = document.getElementById('clearCouponBtn');
+    const code = (input.value || '').trim().toUpperCase();
+    if (!code) {
+        statusMsg.className = 'mt-2.5 text-xs font-semibold text-rose-600';
+        statusMsg.textContent = 'Please enter a coupon code.';
+        statusMsg.classList.remove('hidden');
+        return;
+    }
+
+    try {
+        const resp = await fetch(`{% url 'validate_subscription_coupon' %}?code=${encodeURIComponent(code)}`);
+        const data = await resp.json();
+        if (!resp.ok || !data.valid) {
+            appliedCoupon = null;
+            clearBtn.classList.add('hidden');
+            statusMsg.className = 'mt-2.5 text-xs font-semibold text-rose-600';
+            statusMsg.textContent = data.error || 'Invalid or unavailable coupon code.';
+            statusMsg.classList.remove('hidden');
+            refreshPlanCards();
+            return;
+        }
+        appliedCoupon = {
+            code: data.code,
+            discount_type: data.discount_type,
+            discount_value: data.discount_value,
+        };
+        input.value = data.code;
+        clearBtn.classList.remove('hidden');
+        const label = data.discount_type === 'PERCENTAGE' ? `${parseFloat(data.discount_value)}% OFF` : `₹${parseFloat(data.discount_value).toFixed(2)} OFF`;
+        statusMsg.className = 'mt-2.5 text-xs font-semibold text-emerald-600';
+        statusMsg.textContent = `Coupon ${data.code} applied (${label}, one-time use). Select a plan below to checkout!`;
+        statusMsg.classList.remove('hidden');
+        refreshPlanCards();
+    } catch (err) {
+        statusMsg.className = 'mt-2.5 text-xs font-semibold text-rose-600';
+        statusMsg.textContent = 'Could not verify coupon right now. Please try again.';
+        statusMsg.classList.remove('hidden');
+    }
+}
+
+function clearCouponCode() {
+    appliedCoupon = null;
+    document.getElementById('couponCodeInput').value = '';
+    document.getElementById('clearCouponBtn').classList.add('hidden');
+    document.getElementById('couponStatusMsg').classList.add('hidden');
+    refreshPlanCards();
 }
 </script>
 {% endblock %}

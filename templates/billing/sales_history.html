@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+{% load currency_filters %}
+
+{% block title %}Sales &amp; Products Sold | Retail Billing{% endblock %}
+{% block page_title %}Sales &amp; Products Sold{% endblock %}
+
+{% block content %}
+<div class="space-y-6 animate-slide-up">
+    <!-- Summary Metric Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="glass-card p-6 rounded-2xl border-l-4 border-l-indigo-500 min-w-0">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Till-Now Revenue</p>
+            <h3 class="text-2xl xl:text-3xl font-black text-slate-800 mt-1 tabular-nums truncate" title="{{ till_now_revenue|inr_exact }}">{{ till_now_revenue|inr_compact }}</h3>
+            <div class="flex flex-wrap items-center gap-1.5 mt-2 text-[11px] font-bold">
+                <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700" title="Cash Collected: {{ cash_collected|inr_exact }}">Cash: {{ cash_collected|inr_compact }}</span>
+                <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700" title="UPI Collected: {{ upi_collected|inr_exact }}">UPI: {{ upi_collected|inr_compact }}</span>
+            </div>
+        </div>
+        <div class="glass-card p-6 rounded-2xl border-l-4 border-l-emerald-500 min-w-0">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Total Invoices</p>
+            <h3 class="text-2xl xl:text-3xl font-black text-slate-800 mt-1 tabular-nums">{{ total_invoices }}</h3>
+        </div>
+        <div class="glass-card p-6 rounded-2xl border-l-4 border-l-amber-500 min-w-0">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Total Units Sold</p>
+            <h3 class="text-2xl xl:text-3xl font-black text-slate-800 mt-1 tabular-nums">{{ total_units_sold }}</h3>
+        </div>
+        <div class="glass-card p-6 rounded-2xl border-l-4 border-l-rose-500 min-w-0">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Total GST Collected</p>
+            <h3 class="text-2xl xl:text-3xl font-black text-slate-800 mt-1 tabular-nums truncate" title="{{ total_gst|inr_exact }}">{{ total_gst|inr_compact }}</h3>
+            <p class="text-[11px] text-slate-400 font-medium mt-1 truncate">{{ total_gst|inr_exact }}</p>
+        </div>
+    </div>
+
+    <!-- Products Sold Breakdown -->
+    <div class="glass-panel p-6 rounded-2xl">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-bold text-slate-800">All Products Sold</h3>
+            <span class="text-xs text-slate-500">{{ products_sold|length }} item{{ products_sold|length|pluralize }}</span>
+        </div>
+        <div class="overflow-x-auto overflow-y-auto max-h-[380px] table-scroll">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="text-slate-500 text-xs uppercase border-b border-slate-200">
+                        <th class="py-3 px-4">Product Name</th>
+                        <th class="py-3 px-4">SKU</th>
+                        <th class="py-3 px-4 text-right">Quantity Sold</th>
+                        <th class="py-3 px-4 text-right">Revenue Generated</th>
+                    </tr>
+                </thead>
+                <tbody class="text-sm divide-y divide-slate-100">
+                    {% for item in products_sold %}
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 font-semibold text-slate-800">{{ item.product__name }}</td>
+                        <td class="py-3 px-4 font-mono text-xs text-slate-500">{{ item.product__sku }}</td>
+                        <td class="py-3 px-4 text-right font-bold text-indigo-600">{{ item.qty_sold }}</td>
+                        <td class="py-3 px-4 text-right font-bold text-emerald-600">₹{{ item.gross_revenue|floatformat:2 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="py-8 text-center text-slate-400">No products sold yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Recent Invoices -->
+    <div class="glass-panel p-6 rounded-2xl">
+        <h3 class="text-lg font-bold text-slate-800 mb-4">Recent Invoices</h3>
+        <div class="overflow-x-auto overflow-y-auto max-h-[380px] table-scroll">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="text-slate-500 text-xs uppercase border-b border-slate-200">
+                        <th class="py-3 px-4">Invoice #</th>
+                        <th class="py-3 px-4">Date</th>
+                        <th class="py-3 px-4">Customer</th>
+                        <th class="py-3 px-4">Payment Mode</th>
+                        <th class="py-3 px-4 text-right">Total</th>
+                        <th class="py-3 px-4 text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="text-sm divide-y divide-slate-100">
+                    {% for inv in invoices %}
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 font-mono font-bold text-slate-800">#INV-{{ inv.id }}</td>
+                        <td class="py-3 px-4 text-slate-600">{{ inv.date|date:"d M Y, H:i" }}</td>
+                        <td class="py-3 px-4 text-slate-700">{{ inv.customer.name|default:"Walk-in Customer" }}</td>
+                        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-semibold">{{ inv.payment_method }}</span></td>
+                        <td class="py-3 px-4 text-right font-bold text-emerald-600">₹{{ inv.total_amount|floatformat:2 }}</td>
+                        <td class="py-3 px-4 text-right">
+                            <a href="{% url 'view_invoice' inv.id %}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-bold text-xs">
+                                <i class="fas fa-file-invoice"></i> View
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="py-8 text-center text-slate-400">No invoices generated yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

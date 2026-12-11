@@ -36,7 +36,7 @@ def predict_stock_out_days(product, avg_daily_sales=None):
     if avg_daily_sales <= 0:
         return 9999  # Safe fallback representing infinite days (won't run out soon)
         
-    return int(product.stock_quantity / avg_daily_sales)
+    return int(float(product.stock_quantity) / float(avg_daily_sales))
 
 def get_dynamic_price(product, business):
     """
@@ -66,7 +66,7 @@ def get_dynamic_price(product, business):
             return round(clearance_price, 2), True, f"Clearance Discount ({int(business.pricing_clearance_percent)}% off) - Batch expiring in {days_left} days"
         
     # 2. Low Stock Rule (Markup)
-    if product.stock_quantity <= business.low_stock_threshold:
+    if business.low_stock_alerts_enabled and product.stock_quantity <= product.min_stock_level:
         markup = (float(business.pricing_low_stock_percent) / 100.0) * base_price
         low_stock_price = base_price + markup
         return round(low_stock_price, 2), True, f"Low Stock Markup (+{int(business.pricing_low_stock_percent)}%)"
@@ -131,11 +131,11 @@ def get_smart_insights(request, business):
                         p.id
                     )
                     continue
-        if p.stock_quantity <= business.low_stock_threshold:
+        if business.low_stock_alerts_enabled and p.stock_quantity <= p.min_stock_level:
             add_alert(
                 'LOW_STOCK',
                 'Low stock warning',
-                f"Product '{p.name}' is below low stock threshold. Current stock: {p.stock_quantity}.",
+                f"Product '{p.name}' reached low stock threshold ({p.min_stock_level}). Current stock: {p.stock_quantity}.",
                 f"low_stock_{p.id}",
                 'bg-amber-100 text-amber-700',
                 p.id
@@ -143,7 +143,7 @@ def get_smart_insights(request, business):
             
     # 2. Expiry warnings
     if business.batch_tracking_enabled:
-        batches = Batch.objects.filter(business=business, stock_quantity__gt=0)
+        batches = Batch.objects.filter(business=business, stock_quantity__gt=0, expiry_date__isnull=False)
         for b in batches:
             if b.expiry_date <= today:
                 add_alert(
@@ -245,7 +245,7 @@ def get_smart_insights(request, business):
                 'name': p.name,
                 'sku': p.sku,
                 'stock': p.stock_quantity,
-                'value': float(p.price) * p.stock_quantity
+                'value': float(p.price) * float(p.stock_quantity)
             })
         elif 0 < units <= 2 and p.id not in top_selling_ids:
             insights['slow_movers'].append({
@@ -282,7 +282,7 @@ def get_demand_forecasts(business):
         expected_month = forecast_daily * 30.0
         
         # Suggested restocking quantity (buffer of 20%)
-        suggested_restock = max(0, int(expected_month * 1.2) - p.stock_quantity)
+        suggested_restock = max(0, int(round((expected_month * 1.2) - float(p.stock_quantity))))
         
         forecasts.append({
             'product': p,

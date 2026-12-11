@@ -3,7 +3,11 @@ services:
     name: billing-system-service
     env: python
     buildCommand: "pip install -r requirements.txt && python manage.py collectstatic --noinput"
-    startCommand: "python run_prod.py"
+    startCommand: "python run_prod.py --prepare-only && gunicorn retail_billing.wsgi:application -c gunicorn.conf.py"
     envVars:
       - key: PORT
         value: 10000
+      - key: ENVIRONMENT
+        value: production
+      - key: IS_LIVE
+        value: "true"

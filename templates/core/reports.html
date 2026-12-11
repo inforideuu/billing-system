@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
+{% load currency_filters %}
 
 {% block title %}Financial Ledger | Retail Billing{% endblock %}
 {% block page_title %}Purchase & Sales Tracking{% endblock %}
@@ -10,7 +11,7 @@
 <style>
 @media print {
     /* Hide layout navigation and controls during printing */
-    nav, sidebar, header, .no-print, .glass-btn, button, select, input, #tabBtnSales, #tabBtnPurchases, #tabBtnGst, #ledgerActionBtn {
+    nav, #sidebar, header, #aiChatWidget, #toast-container, .no-print, .glass-btn, button, select, input, #tabBtnSales, #tabBtnPurchases, #tabBtnGst, #ledgerActionBtn {
         display: none !important;
     }
     /* Ensure content spans full page */
@@ -29,7 +30,7 @@
         padding: 0 !important;
     }
     /* Show all views on print */
-    #salesView, #purchasesView, #gstView {
+    #salesView, #purchasesView, #salesGstView, #purchaseGstView, #creditNotesView, #debitNotesView {
         display: block !important;
         opacity: 1 !important;
         page-break-after: always;
@@ -46,43 +47,45 @@
     <!-- High Level Aggregate Cards -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <!-- Sales Summary -->
-        <div class="glass-panel p-6 rounded-2xl flex items-center justify-between relative overflow-hidden">
-            <div>
+        <div class="glass-panel p-6 rounded-2xl flex items-center justify-between gap-3 relative overflow-hidden">
+            <div class="min-w-0 flex-1">
                 <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Sales Revenue</span>
-                <h3 id="sumTotalSales" class="text-2xl font-black text-slate-800 mt-1">₹{{ total_sales }}</h3>
-                <div class="flex items-center text-emerald-600 text-xs font-bold mt-2">
-                    <i class="fas fa-arrow-trend-up mr-1"></i> Income Stream
+                <h3 id="sumTotalSales" class="text-2xl font-black text-slate-800 mt-1 tabular-nums truncate" title="{{ total_sales|inr_exact }}">{{ total_sales|inr_compact }}</h3>
+                <div class="flex flex-wrap items-center gap-2 text-xs font-bold mt-2">
+                    <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700" title="Cash: {{ cash_sales|inr_exact }}">Cash: {{ cash_sales|inr_compact }}</span>
+                    <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700" title="UPI: {{ upi_sales|inr_exact }}">UPI: {{ upi_sales|inr_compact }}</span>
+                    <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700" title="Card: {{ card_sales|inr_exact }}">Card: {{ card_sales|inr_compact }}</span>
                 </div>
             </div>
-            <div class="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-xl flex items-center justify-center text-xl shadow-sm">
+            <div class="w-12 h-12 flex-shrink-0 bg-emerald-100 text-emerald-600 rounded-xl flex items-center justify-center text-xl shadow-sm">
                 <i class="fas fa-file-invoice-dollar"></i>
             </div>
         </div>
 
         <!-- Purchase Summary -->
-        <div class="glass-panel p-6 rounded-2xl flex items-center justify-between relative overflow-hidden">
-            <div>
+        <div class="glass-panel p-6 rounded-2xl flex items-center justify-between gap-3 relative overflow-hidden">
+            <div class="min-w-0 flex-1">
                 <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Procurement</span>
-                <h3 id="sumTotalPurchases" class="text-2xl font-black text-slate-800 mt-1">₹{{ total_purchases }}</h3>
+                <h3 id="sumTotalPurchases" class="text-2xl font-black text-slate-800 mt-1 tabular-nums truncate" title="{{ total_purchases|inr_exact }}">{{ total_purchases|inr_compact }}</h3>
                 <div class="flex items-center text-rose-600 text-xs font-bold mt-2">
                     <i class="fas fa-arrow-trend-down mr-1"></i> Capital Outflow
                 </div>
             </div>
-            <div class="w-12 h-12 bg-rose-100 text-rose-600 rounded-xl flex items-center justify-center text-xl shadow-sm">
+            <div class="w-12 h-12 flex-shrink-0 bg-rose-100 text-rose-600 rounded-xl flex items-center justify-center text-xl shadow-sm">
                 <i class="fas fa-truck-loading"></i>
             </div>
         </div>
 
         <!-- Balance Ledger -->
-        <div class="glass-panel p-6 rounded-2xl flex items-center justify-between relative overflow-hidden border-l-4 border-l-indigo-500">
-            <div>
+        <div class="glass-panel p-6 rounded-2xl flex items-center justify-between gap-3 relative overflow-hidden border-l-4 border-l-indigo-500">
+            <div class="min-w-0 flex-1">
                 <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Operational Balance</span>
-                <h3 id="sumBalance" class="text-2xl font-black {% if balance >= 0 %}text-emerald-600{% else %}text-rose-600{% endif %} mt-1">₹{{ balance }}</h3>
+                <h3 id="sumBalance" class="text-2xl font-black {% if balance >= 0 %}text-emerald-600{% else %}text-rose-600{% endif %} mt-1 tabular-nums truncate" title="{{ balance|inr_exact }}">{{ balance|inr_compact }}</h3>
                 <div class="flex items-center text-slate-500 text-xs font-semibold mt-2">
                     <i class="fas fa-scale-balanced mr-1"></i> Net Margins
                 </div>
             </div>
-            <div class="w-12 h-12 bg-indigo-100 text-indigo-600 rounded-xl flex items-center justify-center text-xl shadow-sm">
+            <div class="w-12 h-12 flex-shrink-0 bg-indigo-100 text-indigo-600 rounded-xl flex items-center justify-center text-xl shadow-sm">
                 <i class="fas fa-coins"></i>
             </div>
         </div>
@@ -111,6 +114,7 @@
                     <option value="">All Payment Modes</option>
                     <option value="CASH">Cash</option>
                     <option value="UPI">UPI</option>
+                    <option value="CARD">Card</option>
                     <option value="CREDIT">Store Credit</option>
                 </select>
             </div>
@@ -124,21 +128,35 @@
     <div class="glass-panel rounded-2xl overflow-hidden">
         <!-- Tabs Header -->
         <div class="border-b border-slate-200 px-6 py-3 flex flex-col sm:flex-row justify-between items-center bg-slate-50/50 gap-4 no-print">
-            <div class="flex gap-2 p-1 bg-slate-200/60 rounded-xl w-full sm:w-auto">
+            <div class="flex flex-wrap gap-2 p-1 bg-slate-200/60 rounded-xl w-full sm:w-auto">
                 <button id="tabBtnSales" onclick="switchTab('sales')" class="flex-1 sm:flex-none px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all bg-white text-slate-800 shadow-sm">
                     <i class="fas fa-cart-shopping mr-1.5"></i> Sales Ledger
                 </button>
                 <button id="tabBtnPurchases" onclick="switchTab('purchases')" class="flex-1 sm:flex-none px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all text-slate-500 hover:text-slate-800">
                     <i class="fas fa-boxes-packing mr-1.5"></i> Purchase Ledger
                 </button>
-                <button id="tabBtnGst" onclick="switchTab('gst')" class="flex-1 sm:flex-none px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all text-slate-500 hover:text-slate-800">
-                    <i class="fas fa-receipt mr-1.5"></i> GST Report
+                {% if gst_enabled and has_advanced_reports %}
+                <button id="tabBtnSalesGst" onclick="switchTab('sales_gst')" class="flex-1 sm:flex-none px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all text-slate-500 hover:text-slate-800">
+                    <i class="fas fa-receipt mr-1.5"></i> Sales GST
                 </button>
+                <button id="tabBtnPurchaseGst" onclick="switchTab('purchase_gst')" class="flex-1 sm:flex-none px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all text-slate-500 hover:text-slate-800">
+                    <i class="fas fa-file-invoice-dollar mr-1.5"></i> Purchase GST
+                </button>
+                <button id="tabBtnCreditNotes" onclick="switchTab('credit_notes')" class="flex-1 sm:flex-none px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all text-slate-500 hover:text-slate-800">
+                    <i class="fas fa-rotate-left mr-1.5"></i> Credit Notes
+                </button>
+                <button id="tabBtnDebitNotes" onclick="switchTab('debit_notes')" class="flex-1 sm:flex-none px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all text-slate-500 hover:text-slate-800">
+                    <i class="fas fa-arrow-up-right-from-square mr-1.5"></i> Debit Notes
+                </button>
+                {% endif %}
             </div>
             
-            <div class="flex gap-2 w-full sm:w-auto">
+            <div class="flex flex-wrap gap-2 w-full sm:w-auto justify-end">
                 <button id="ledgerActionBtn" class="hidden bg-gradient-to-r from-rose-600 to-rose-800 text-white font-semibold px-4 py-2 rounded-xl text-xs flex items-center hover:scale-105 transition-transform shadow-sm" onclick="openAddPurchaseModal()">
                     <i class="fas fa-plus mr-1.5"></i> Add Purchase
+                </button>
+                <button class="glass-btn px-4 py-2 rounded-xl text-xs font-bold text-slate-600 flex items-center hover:bg-white shadow-sm" onclick="exportActiveLedgerCSV()">
+                    <i class="fas fa-file-csv mr-1.5 text-emerald-500"></i> Export CSV
                 </button>
                 <button class="glass-btn px-4 py-2 rounded-xl text-xs font-bold text-slate-600 flex items-center hover:bg-white shadow-sm" onclick="printPDFReport()">
                     <i class="fas fa-file-export mr-1.5 text-slate-400"></i> Export PDF
@@ -151,7 +169,7 @@
             <h4 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-4 flex items-center">
                 <span class="w-2 h-2 bg-emerald-500 rounded-full mr-2"></span> Outbound Customer Invoices
             </h4>
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto overflow-y-auto max-h-[420px] table-scroll">
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="text-slate-500 text-xs border-b border-slate-200">
@@ -171,8 +189,29 @@
                             <td class="py-4 px-4 font-medium text-slate-700">{{ invoice.customer.name|default:"Walk-in Customer" }}</td>
                             <td class="py-4 px-4 font-mono text-xs text-slate-600">{{ invoice.payment_method|default:"CASH" }}</td>
                             <td class="py-4 px-4 font-black text-emerald-600">₹{{ invoice.total_amount }}</td>
-                            <td class="py-4 px-4 text-center">
-                                <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-600 text-xs font-bold uppercase tracking-wider border border-emerald-200">{{ invoice.status|default:"PAID" }}</span>
+                            <td class="py-4 px-4 whitespace-nowrap">
+                                <div class="flex items-center justify-between gap-2 min-w-[210px]">
+                                    <div class="flex flex-col items-start gap-1">
+                                        <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-600 text-xs font-bold uppercase tracking-wider border border-emerald-200">{{ invoice.status|default:"PAID" }}</span>
+                                        {% if invoice.cn_issued_total > 0 or invoice.cn_draft_count > 0 %}
+                                        <div class="flex items-center gap-1 flex-wrap">
+                                            {% if invoice.cn_issued_total > 0 %}
+                                            <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold border border-rose-200" title="Issued Credit Note Total">CN: ₹{{ invoice.cn_issued_total|floatformat:2 }}</span>
+                                            {% endif %}
+                                            {% if invoice.cn_draft_count > 0 %}
+                                            <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold border border-amber-200">{{ invoice.cn_draft_count }} Draft CN</span>
+                                            {% endif %}
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                    {% if invoice.is_fully_credited %}
+                                    <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 text-[10px] font-bold cursor-not-allowed" title="100% of invoice value has already been credited">Fully Credited</span>
+                                    {% else %}
+                                    <button type="button" data-inv-id="{{ invoice.id }}" onclick="openCreditNoteModal(this.dataset.invId)" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[10px] font-bold" title="Create Credit Note (Return / Discount)">
+                                        + Credit Note
+                                    </button>
+                                    {% endif %}
+                                </div>
                             </td>
                         </tr>
                         <tr id="salesEmptyRow" class="hidden">
@@ -199,7 +238,7 @@
             <h4 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-4 flex items-center">
                 <span class="w-2 h-2 bg-rose-500 rounded-full mr-2"></span> Inbound Vendor Procurement
             </h4>
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto overflow-y-auto max-h-[420px] table-scroll">
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="text-slate-500 text-xs border-b border-slate-200">
@@ -209,6 +248,7 @@
                             <th class="pb-3 px-4">Bill Reference</th>
                             <th class="pb-3 px-4">Procured Items</th>
                             <th class="pb-3 px-4">Total Cost</th>
+                            <th class="pb-3 px-4 text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody class="text-sm">
@@ -217,7 +257,7 @@
                             <td class="py-4 px-4 font-mono font-bold text-rose-600">PUR-{{ pur.id }}</td>
                             <td class="py-4 px-4 text-slate-500 text-xs">{{ pur.purchase_date|date:"M d, Y h:i A" }}</td>
                             <td class="py-4 px-4 font-bold text-slate-700">{{ pur.supplier.name|default:"Self/Unregistered" }}</td>
-                            <td class="py-4 px-4 font-mono text-xs text-slate-500">#{{ pur.invoice_number|default:"--" }}</td>
+                            <td class="py-4 px-4 font-mono text-xs text-slate-500">{% if pur.invoice_number %}#{{ pur.invoice_number }}{% else %}--{% endif %}</td>
                             <td class="py-4 px-4 text-xs text-slate-600">
                                 {% for it in pur.items.all %}
                                     <div class="font-medium">{{ it.product.name }} <span class="text-slate-400 font-normal">({{ it.quantity }} @ ₹{{ it.unit_cost }})</span></div>
@@ -225,17 +265,45 @@
                                     <span class="italic text-slate-400">N/A</span>
                                 {% endfor %}
                             </td>
-                            <td class="py-4 px-4 font-black text-rose-600">₹{{ pur.total_amount }}</td>
+                            <td class="py-4 px-4 font-black text-rose-600">
+                                <div>₹{{ pur.total_amount }}</div>
+                                {% if pur.gst_amount > 0 %}
+                                <div class="text-[10px] font-bold text-emerald-600">
+                                    ITC GST: ₹{{ pur.gst_amount }} ({% if pur.is_igst %}IGST{% else %}CGST+SGST{% endif %})
+                                </div>
+                                {% endif %}
+                            </td>
+                            <td class="py-4 px-4 text-right whitespace-nowrap space-x-1.5">
+                                {% if pur.dn_issued_total > 0 %}
+                                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold border border-amber-200" title="Issued Debit Note Total">DN: ₹{{ pur.dn_issued_total }}</span>
+                                {% endif %}
+                                {% if pur.dn_draft_count > 0 %}
+                                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold border border-slate-200">{{ pur.dn_draft_count }} Draft DN</span>
+                                {% endif %}
+                                {% if pur.is_fully_debited %}
+                                <span class="px-2 py-1 rounded-lg bg-slate-100 text-slate-500 text-[10px] font-bold cursor-not-allowed" title="100% of purchase value has already been debited">Fully Debited</span>
+                                {% else %}
+                                <button type="button" data-pur-id="{{ pur.id }}" onclick="openDebitNoteModal(this.dataset.purId)" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-[10px] font-bold" title="Create Debit Note (Return / Discount)">
+                                    + Debit Note
+                                </button>
+                                {% endif %}
+                                <button type="button" data-pur-id="{{ pur.id }}" onclick="openEditPurchaseModal(this.dataset.purId)" class="text-indigo-500 hover:text-indigo-700 transition-colors" title="Edit Purchase">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button type="button" data-pur-id="{{ pur.id }}" onclick="deletePurchase(this.dataset.purId, 'PUR-' + this.dataset.purId)" class="text-rose-400 hover:text-rose-600 transition-colors" title="Delete Purchase">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </td>
                         </tr>
                         <tr id="purchasesEmptyRow" class="hidden">
-                            <td colspan="6" class="py-12 text-center text-slate-400">
+                            <td colspan="7" class="py-12 text-center text-slate-400">
                                 <i class="fas fa-search text-3xl mb-3 opacity-30 block"></i>
                                 No procurement records match your filters.
                             </td>
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6" class="py-12 text-center text-slate-400">
+                            <td colspan="7" class="py-12 text-center text-slate-400">
                                 <i class="fas fa-dolly text-3xl mb-3 opacity-30 block"></i>
                                 No procurement records found. Create one to increment stock.
                             </td>
@@ -246,13 +314,13 @@
             </div>
         </div>
 
-        <!-- GST Tax Sheet Section -->
-        <div id="gstView" class="p-6 hidden">
+        <!-- Sales GST Tax Sheet Section -->
+        <div id="salesGstView" class="p-6 hidden">
             <div class="flex flex-col lg:flex-row gap-6 mb-8">
                 <!-- Quick Breakdown Card -->
                 <div class="w-full lg:w-1/3 bg-slate-50 border border-slate-200 rounded-2xl p-5 h-fit">
                     <h5 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4 flex items-center">
-                        <i class="fas fa-chart-pie mr-2 text-slate-400"></i> Collections Summary
+                        <i class="fas fa-chart-pie mr-2 text-slate-400"></i> Sales GST Summary
                     </h5>
                     <div class="space-y-3">
                         <div class="flex justify-between border-b border-slate-200 pb-2 text-sm">
@@ -267,8 +335,12 @@
                             <span class="text-slate-600">SGST Collected</span>
                             <span id="gstTotalSgst" class="font-bold text-slate-800">₹{{ total_sgst }}</span>
                         </div>
+                        <div class="flex justify-between border-b border-slate-200 pb-2 text-sm">
+                            <span class="text-slate-600">IGST Collected</span>
+                            <span id="gstTotalIgst" class="font-bold text-purple-700">₹{{ total_igst }}</span>
+                        </div>
                         <div class="flex justify-between pt-1 items-center">
-                            <span class="text-xs font-bold text-rose-600 uppercase">Total Tax Payable</span>
+                            <span class="text-xs font-bold text-rose-600 uppercase">Outward Sales GST</span>
                             <span id="gstTotalTax" class="text-xl font-black text-rose-600">₹{{ total_gst }}</span>
                         </div>
                     </div>
@@ -279,7 +351,7 @@
                     <h5 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3 flex items-center">
                         <i class="fas fa-table-cells mr-2 text-slate-400"></i> Live Tax Slab Breakdown
                     </h5>
-                    <div class="overflow-x-auto border border-slate-200 rounded-2xl bg-white">
+                    <div class="overflow-x-auto overflow-y-auto max-h-[420px] table-scroll border border-slate-200 rounded-2xl bg-white">
                         <table class="w-full text-left border-collapse">
                             <thead>
                                 <tr class="text-slate-500 text-[10px] uppercase font-bold bg-slate-50 border-b border-slate-200">
@@ -287,6 +359,7 @@
                                     <th class="py-3 px-4">Taxable Net Value</th>
                                     <th class="py-3 px-4">CGST (Central)</th>
                                     <th class="py-3 px-4">SGST (State)</th>
+                                    <th class="py-3 px-4">IGST (Inter-State)</th>
                                     <th class="py-3 px-4">Combined Tax</th>
                                 </tr>
                             </thead>
@@ -299,11 +372,12 @@
                                     <td class="py-3.5 px-4 font-medium text-slate-600">₹{{ slab.taxable }}</td>
                                     <td class="py-3.5 px-4 text-slate-500">₹{{ slab.cgst }}</td>
                                     <td class="py-3.5 px-4 text-slate-500">₹{{ slab.sgst }}</td>
+                                    <td class="py-3.5 px-4 text-purple-600 font-medium">₹{{ slab.igst }}</td>
                                     <td class="py-3.5 px-4 font-bold text-slate-900">₹{{ slab.total_tax }}</td>
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    <td colspan="5" class="py-10 text-center text-slate-400 italic">No transactional GST entries logged yet.</td>
+                                    <td colspan="6" class="py-10 text-center text-slate-400 italic">No transactional GST entries logged yet.</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -316,7 +390,7 @@
             <h4 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-4 flex items-center mt-8">
                 <span class="w-2 h-2 bg-blue-500 rounded-full mr-2 animate-pulse"></span> Detailed GSTR-1 Invoice Matrix
             </h4>
-            <div class="overflow-x-auto border border-slate-200 rounded-2xl bg-white">
+            <div class="overflow-x-auto overflow-y-auto max-h-[420px] table-scroll border border-slate-200 rounded-2xl bg-white">
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="text-slate-500 text-[10px] uppercase bg-slate-50 font-bold border-b border-slate-200">
@@ -325,6 +399,7 @@
                             <th class="py-3 px-4">Purchaser / GSTIN</th>
                             <th class="py-3 px-4">CGST</th>
                             <th class="py-3 px-4">SGST</th>
+                            <th class="py-3 px-4">IGST</th>
                             <th class="py-3 px-4">Total GST</th>
                             <th class="py-3 px-4">Gross Amount</th>
                         </tr>
@@ -340,6 +415,7 @@
                             </td>
                             <td class="py-4 px-4 font-medium text-slate-600">₹{{ invoice.cgst_amount }}</td>
                             <td class="py-4 px-4 font-medium text-slate-600">₹{{ invoice.sgst_amount }}</td>
+                            <td class="py-4 px-4 font-medium text-purple-600">₹{{ invoice.igst_amount }}</td>
                             <td class="py-4 px-4 font-bold text-rose-600">₹{{ invoice.gst_amount }}</td>
                             <td class="py-4 px-4 font-bold text-slate-800">₹{{ invoice.total_amount }}</td>
                         </tr>
@@ -359,20 +435,275 @@
             </div>
         </div>
 
+        <!-- Purchase GST (Input Tax Credit / ITC) Section -->
+        <div id="purchaseGstView" class="p-6 hidden">
+            <div class="flex flex-col lg:flex-row gap-6 mb-8">
+                <!-- Purchase ITC Breakdown Card -->
+                <div class="w-full lg:w-1/3 bg-slate-50 border border-slate-200 rounded-2xl p-5 h-fit">
+                    <h5 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4 flex items-center">
+                        <i class="fas fa-file-invoice-dollar mr-2 text-emerald-500"></i> Purchase GST (ITC) Summary
+                    </h5>
+                    <div class="space-y-3">
+                        <div class="flex justify-between border-b border-slate-200 pb-2 text-sm">
+                            <span class="text-slate-600">Total Purchases (Incl. GST)</span>
+                            <span class="font-bold text-slate-800">₹{{ total_purchases }}</span>
+                        </div>
+                        <div class="flex justify-between border-b border-slate-200 pb-2 text-sm">
+                            <span class="text-slate-600">CGST Paid (ITC)</span>
+                            <span class="font-bold text-slate-800">₹{{ total_purchase_cgst }}</span>
+                        </div>
+                        <div class="flex justify-between border-b border-slate-200 pb-2 text-sm">
+                            <span class="text-slate-600">SGST Paid (ITC)</span>
+                            <span class="font-bold text-slate-800">₹{{ total_purchase_sgst }}</span>
+                        </div>
+                        <div class="flex justify-between border-b border-slate-200 pb-2 text-sm">
+                            <span class="text-slate-600">IGST Paid (ITC)</span>
+                            <span class="font-bold text-purple-700">₹{{ total_purchase_igst }}</span>
+                        </div>
+                        <div class="flex justify-between border-b border-slate-200 pb-2 text-sm">
+                            <span class="text-slate-600">Total Input Purchase GST</span>
+                            <span class="font-bold text-emerald-600">₹{{ total_purchase_gst }}</span>
+                        </div>
+                        <div class="flex justify-between pt-1 items-center">
+                            <span class="text-xs font-bold text-indigo-700 uppercase">Net GST Payable (Sales − ITC)</span>
+                            <span class="text-xl font-black {% if net_gst_payable >= 0 %}text-indigo-700{% else %}text-emerald-600{% endif %}">₹{{ net_gst_payable }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Purchase GST Slab Breakdown -->
+                <div class="w-full lg:w-2/3">
+                    <h5 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3 flex items-center">
+                        <i class="fas fa-table-cells mr-2 text-slate-400"></i> Purchase Tax Slab Breakdown (ITC)
+                    </h5>
+                    <div class="overflow-x-auto overflow-y-auto max-h-[420px] table-scroll border border-slate-200 rounded-2xl bg-white">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="text-slate-500 text-[10px] uppercase font-bold bg-slate-50 border-b border-slate-200">
+                                    <th class="py-3 px-4">Tax Slab Rate</th>
+                                    <th class="py-3 px-4">Taxable Value</th>
+                                    <th class="py-3 px-4">CGST (ITC)</th>
+                                    <th class="py-3 px-4">SGST (ITC)</th>
+                                    <th class="py-3 px-4">IGST (ITC)</th>
+                                    <th class="py-3 px-4">Total Input GST</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-xs">
+                                {% for slab in purchase_gst_slabs %}
+                                <tr class="border-b border-slate-100 hover:bg-slate-50 transition-colors">
+                                    <td class="py-3.5 px-4 font-bold text-slate-700">
+                                        <span class="px-2 py-0.5 bg-emerald-50 text-emerald-600 rounded-md font-mono border border-emerald-100">{{ slab.rate }}% GST</span>
+                                    </td>
+                                    <td class="py-3.5 px-4 font-medium text-slate-600">₹{{ slab.taxable }}</td>
+                                    <td class="py-3.5 px-4 text-slate-500">₹{{ slab.cgst }}</td>
+                                    <td class="py-3.5 px-4 text-slate-500">₹{{ slab.sgst }}</td>
+                                    <td class="py-3.5 px-4 text-purple-600 font-medium">₹{{ slab.igst }}</td>
+                                    <td class="py-3.5 px-4 font-bold text-emerald-600">₹{{ slab.total_tax }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="6" class="py-10 text-center text-slate-400 italic">No purchase GST (ITC) slabs logged yet.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Granular Purchase Input GST (ITC) Matrix -->
+            <h4 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-4 flex items-center mt-8">
+                <span class="w-2 h-2 bg-emerald-500 rounded-full mr-2 animate-pulse"></span> Purchase Input GST (ITC) Matrix
+            </h4>
+            <div class="overflow-x-auto overflow-y-auto max-h-[420px] table-scroll border border-slate-200 rounded-2xl bg-white">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="text-slate-500 text-[10px] uppercase bg-slate-50 font-bold border-b border-slate-200">
+                            <th class="py-3 px-4">Reference ID</th>
+                            <th class="py-3 px-4">Purchase Date</th>
+                            <th class="py-3 px-4">Supplier / GSTIN</th>
+                            <th class="py-3 px-4">CGST (ITC)</th>
+                            <th class="py-3 px-4">SGST (ITC)</th>
+                            <th class="py-3 px-4">IGST (ITC)</th>
+                            <th class="py-3 px-4">Total Input GST</th>
+                            <th class="py-3 px-4">Gross Purchase</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-xs">
+                        {% for pur in purchases %}
+                        <tr class="border-b border-slate-100 hover:bg-slate-50 transition-colors">
+                            <td class="py-4 px-4 font-mono font-bold text-slate-800">PUR-{{ pur.id }}</td>
+                            <td class="py-4 px-4 text-slate-500">{{ pur.purchase_date|date:"d M Y" }}</td>
+                            <td class="py-4 px-4">
+                                <div class="font-bold text-slate-700">{{ pur.supplier.name|default:"Self/Unregistered" }}</div>
+                                <div class="font-mono text-[9px] text-slate-400 font-medium">{% if pur.supplier.gstin %}GSTIN: {{ pur.supplier.gstin }}{% else %}-- Unregistered --{% endif %}</div>
+                            </td>
+                            <td class="py-4 px-4 font-medium text-slate-600">₹{{ pur.cgst_amount }}</td>
+                            <td class="py-4 px-4 font-medium text-slate-600">₹{{ pur.sgst_amount }}</td>
+                            <td class="py-4 px-4 font-medium text-purple-600">₹{{ pur.igst_amount }}</td>
+                            <td class="py-4 px-4 font-bold text-emerald-600">₹{{ pur.gst_amount }}</td>
+                            <td class="py-4 px-4 font-bold text-slate-800">₹{{ pur.total_amount }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="py-10 text-center text-slate-400 italic">No purchase GST (ITC) records logged yet.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Credit Notes Section -->
+        <div id="creditNotesView" class="p-6 hidden">
+            <h4 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-4 flex items-center">
+                <span class="w-2 h-2 bg-rose-500 rounded-full mr-2"></span> Issued Credit Notes (Sales Returns / Adjustments)
+            </h4>
+            <div class="overflow-x-auto max-h-[420px] table-scroll border border-slate-200 rounded-2xl bg-white">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-500 border-b border-slate-200 uppercase font-bold">
+                            <th class="py-3 px-4">Note No</th>
+                            <th class="py-3 px-4">Date</th>
+                            <th class="py-3 px-4">Customer</th>
+                            <th class="py-3 px-4">Invoice</th>
+                            <th class="py-3 px-4">Reason</th>
+                            <th class="py-3 px-4 text-right">Taxable</th>
+                            <th class="py-3 px-4 text-right">GST Reduced</th>
+                            <th class="py-3 px-4 text-right">Total</th>
+                            <th class="py-3 px-4 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for cn in credit_notes %}
+                        <tr class="hover:bg-slate-50">
+                            <td class="py-3.5 px-4 font-mono font-bold text-rose-600">
+                                {{ cn.note_number }}
+                                {% if cn.status == 'DRAFT' %}
+                                <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold uppercase">Draft</span>
+                                {% elif cn.status == 'CANCELLED' %}
+                                <span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-bold uppercase">Cancelled</span>
+                                {% else %}
+                                <span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[9px] font-bold uppercase">Issued</span>
+                                {% endif %}
+                            </td>
+                            <td class="py-3.5 px-4 text-slate-500">{{ cn.date|date:"d M Y" }}</td>
+                            <td class="py-3.5 px-4 font-semibold text-slate-700">{{ cn.customer.name|default:"Walk-in Customer" }}</td>
+                            <td class="py-3.5 px-4 font-mono">{% if cn.invoice %}INV-{{ cn.invoice.id }}{% else %}--{% endif %}</td>
+                            <td class="py-3.5 px-4 text-slate-600">{{ cn.reason }}</td>
+                            <td class="py-3.5 px-4 text-right font-mono">₹{{ cn.subtotal }}</td>
+                            <td class="py-3.5 px-4 text-right font-mono text-rose-600">-₹{{ cn.gst_amount }}</td>
+                            <td class="py-3.5 px-4 text-right font-bold">₹{{ cn.total_amount }}</td>
+                            <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-2">
+                                <a href="{% url 'view_credit_note' cn.id %}" class="text-indigo-600 hover:text-indigo-800 font-bold" title="View / Print Credit Note">
+                                    <i class="fas fa-print"></i> Print
+                                </a>
+                                {% if cn.status == 'DRAFT' %}
+                                <button type="button" data-note-id="{{ cn.id }}" onclick="issueGstNote('credit', this.dataset.noteId)" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold uppercase" title="Issue Credit Note">
+                                    Issue
+                                </button>
+                                <button type="button" data-note-id="{{ cn.id }}" onclick="deleteGstNote('credit', this.dataset.noteId)" class="text-rose-400 hover:text-rose-600" title="Delete Draft Credit Note">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                                {% elif cn.status == 'ACTIVE' %}
+                                <button type="button" data-note-id="{{ cn.id }}" onclick="cancelGstNote('credit', this.dataset.noteId)" class="text-amber-500 hover:text-amber-700" title="Cancel Issued Credit Note">
+                                    <i class="fas fa-ban"></i>
+                                </button>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="9" class="py-10 text-center text-slate-400 italic">No credit notes issued yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Debit Notes Section -->
+        <div id="debitNotesView" class="p-6 hidden">
+            <h4 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-4 flex items-center">
+                <span class="w-2 h-2 bg-amber-500 rounded-full mr-2"></span> Issued Debit Notes (Purchase Returns / Adjustments)
+            </h4>
+            <div class="overflow-x-auto max-h-[420px] table-scroll border border-slate-200 rounded-2xl bg-white">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-500 border-b border-slate-200 uppercase font-bold">
+                            <th class="py-3 px-4">Note No</th>
+                            <th class="py-3 px-4">Date</th>
+                            <th class="py-3 px-4">Supplier</th>
+                            <th class="py-3 px-4">Purchase</th>
+                            <th class="py-3 px-4">Reason</th>
+                            <th class="py-3 px-4 text-right">Taxable</th>
+                            <th class="py-3 px-4 text-right">ITC Reduced</th>
+                            <th class="py-3 px-4 text-right">Total</th>
+                            <th class="py-3 px-4 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for dn in debit_notes %}
+                        <tr class="hover:bg-slate-50">
+                            <td class="py-3.5 px-4 font-mono font-bold text-amber-700">
+                                {{ dn.note_number }}
+                                {% if dn.status == 'DRAFT' %}
+                                <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold uppercase">Draft</span>
+                                {% elif dn.status == 'CANCELLED' %}
+                                <span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-bold uppercase">Cancelled</span>
+                                {% else %}
+                                <span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[9px] font-bold uppercase">Issued</span>
+                                {% endif %}
+                            </td>
+                            <td class="py-3.5 px-4 text-slate-500">{{ dn.date|date:"d M Y" }}</td>
+                            <td class="py-3.5 px-4 font-semibold text-slate-700">{{ dn.supplier.name|default:"Self/Unregistered" }}</td>
+                            <td class="py-3.5 px-4 font-mono">{% if dn.purchase %}PUR-{{ dn.purchase.id }}{% else %}--{% endif %}</td>
+                            <td class="py-3.5 px-4 text-slate-600">{{ dn.reason }}</td>
+                            <td class="py-3.5 px-4 text-right font-mono">₹{{ dn.subtotal }}</td>
+                            <td class="py-3.5 px-4 text-right font-mono text-amber-700">-₹{{ dn.gst_amount }}</td>
+                            <td class="py-3.5 px-4 text-right font-bold">₹{{ dn.total_amount }}</td>
+                            <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-2">
+                                <a href="{% url 'view_debit_note' dn.id %}" class="text-indigo-600 hover:text-indigo-800 font-bold" title="View / Print Debit Note">
+                                    <i class="fas fa-print"></i> Print
+                                </a>
+                                {% if dn.status == 'DRAFT' %}
+                                <button type="button" data-note-id="{{ dn.id }}" onclick="issueGstNote('debit', this.dataset.noteId)" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold uppercase" title="Issue Debit Note">
+                                    Issue
+                                </button>
+                                <button type="button" data-note-id="{{ dn.id }}" onclick="deleteGstNote('debit', this.dataset.noteId)" class="text-rose-400 hover:text-rose-600" title="Delete Draft Debit Note">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                                {% elif dn.status == 'ACTIVE' %}
+                                <button type="button" data-note-id="{{ dn.id }}" onclick="cancelGstNote('debit', this.dataset.noteId)" class="text-amber-500 hover:text-amber-700" title="Cancel Issued Debit Note">
+                                    <i class="fas fa-ban"></i>
+                                </button>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="9" class="py-10 text-center text-slate-400 italic">No debit notes issued yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
     </div>
 </div>
 
 <!-- Add Purchase Modal -->
-<div id="addPurchaseModal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-black/30 backdrop-blur-sm">
-    <div class="glass-panel w-full max-w-md p-6 rounded-2xl animate-slide-up mx-4 relative">
+<div id="addPurchaseModal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-black/30 backdrop-blur-sm p-4">
+    <div class="glass-panel w-full max-w-2xl p-6 rounded-2xl animate-slide-up relative bg-white max-h-[90vh] overflow-y-auto">
         <button onclick="closeAddPurchaseModal()" class="absolute top-4 right-4 text-slate-500 hover:text-slate-900"><i class="fas fa-times text-xl"></i></button>
-        <h3 class="text-xl font-bold mb-1">Add Purchase Invoice</h3>
-        <p class="text-xs text-slate-500 mb-5">Record stock procurement and automatically increment inventory counts.</p>
+        <h3 id="purModalTitle" class="text-xl font-bold mb-1">Add Purchase Invoice</h3>
+        <p class="text-xs text-slate-500 mb-5">Record stock procurement and automatically update inventory counts.</p>
         
         <form onsubmit="submitAddPurchase(event)" class="space-y-4">
+            <input type="hidden" id="editPurchaseId" value="">
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Supplier Vendor</label>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider">Supplier Vendor</label>
+                        <button type="button" onclick="toggleQuickSupplierForm()" class="text-[11px] font-bold text-indigo-600 hover:underline">+ Add New</button>
+                    </div>
                     <select id="purSupplier" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-sm text-slate-900 focus:outline-none focus:border-rose-500">
                         <option value="">-- Select Supplier --</option>
                         {% for sup in suppliers %}
@@ -386,43 +717,147 @@
                 </div>
             </div>
 
-            <div>
-                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Procurement Mode</label>
-                <select id="purPayment" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-sm text-slate-900 focus:outline-none focus:border-rose-500">
-                    <option value="CASH">💵 Cash Payment</option>
-                    <option value="UPI">📱 UPI / Digital Transfer</option>
-                    <option value="CREDIT">💳 Store Credit (Ledger)</option>
-                </select>
+            <!-- Inline Quick Add Supplier -->
+            <div id="quickSupplierBox" class="hidden p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-100 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-indigo-700 uppercase tracking-wider">New Supplier Details</span>
+                    <button type="button" onclick="toggleQuickSupplierForm()" class="text-slate-400 hover:text-slate-600 text-xs"><i class="fas fa-times"></i></button>
+                </div>
+                <input type="text" id="newSupName" placeholder="Supplier / Vendor Name *" class="w-full bg-white border border-slate-200 rounded-lg py-1.5 px-3 text-xs text-slate-900 focus:outline-none focus:border-indigo-500">
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="text" id="newSupPhone" placeholder="Phone (optional)" class="w-full bg-white border border-slate-200 rounded-lg py-1.5 px-3 text-xs text-slate-900 focus:outline-none focus:border-indigo-500">
+                    <input type="text" id="newSupGstin" placeholder="GSTIN (optional)" class="w-full bg-white border border-slate-200 rounded-lg py-1.5 px-3 text-xs font-mono uppercase text-slate-900 focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="flex justify-end">
+                    <button type="button" onclick="saveQuickSupplier()" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition-colors">
+                        Save Supplier
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Procurement Mode</label>
+                    <select id="purPayment" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-sm text-slate-900 focus:outline-none focus:border-rose-500">
+                        <option value="CASH">💵 Cash Payment</option>
+                        <option value="UPI">📱 UPI / Digital Transfer</option>
+                        <option value="CREDIT">💳 Store Credit (Ledger)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">GST Tax Type</label>
+                    <select id="purGstMode" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-sm text-slate-900 focus:outline-none focus:border-rose-500">
+                        <option value="auto">Auto (Based on Supplier GSTIN)</option>
+                        <option value="cgst_sgst">Intra-State (CGST + SGST)</option>
+                        <option value="igst">Inter-State (IGST)</option>
+                    </select>
+                </div>
             </div>
 
             <div class="border-t border-slate-200 my-3 pt-3">
-                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Procured Product</label>
-                <select id="purProduct" required class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-sm text-slate-900 focus:outline-none focus:border-rose-500">
-                    <option value="">-- Select Stocked Item --</option>
-                    {% for prod in products %}
-                        <option value="{{ prod.id }}">{{ prod.name }} (SKU: {{ prod.sku }})</option>
-                    {% endfor %}
+                <div class="flex items-center justify-between mb-2">
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider">Procured Products</label>
+                </div>
+                <div id="purItemsContainer" class="space-y-3"></div>
+                <button type="button" onclick="addPurchaseItemRow()" class="mt-3 w-full py-2.5 rounded-xl border border-dashed border-rose-300 bg-rose-50/70 hover:bg-rose-100 text-rose-600 font-bold text-xs transition-colors flex items-center justify-center gap-1.5">
+                    <i class="fas fa-plus"></i> Add Another Item
+                </button>
+            </div>
+
+            <div class="p-3 bg-rose-50 border border-rose-200/30 rounded-xl space-y-1">
+                <div class="flex justify-between items-center text-xs text-rose-700/80 font-semibold">
+                    <span>Input Purchase GST (ITC)</span>
+                    <span id="purGstLabel">₹0.00</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-xs font-bold text-rose-700 uppercase">Gross Outflow Total (Incl. GST)</span>
+                    <span id="purTotalLabel" class="text-lg font-black text-rose-700">₹0.00</span>
+                </div>
+            </div>
+
+            <button type="submit" id="purSubmitBtn" class="w-full bg-gradient-to-r from-rose-600 to-rose-800 text-white font-bold py-3 rounded-xl mt-2 hover:opacity-90 transition-opacity shadow-md uppercase text-xs tracking-wider">
+                Post Procurement Invoice
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- Credit Note / Debit Note Modal -->
+<div id="gstNoteModal" class="fixed inset-0 z-[105] hidden items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+    <div class="glass-panel w-full max-w-xl p-6 rounded-2xl animate-slide-up relative bg-white max-h-[90vh] overflow-y-auto">
+        <button type="button" onclick="closeGstNoteModal()" class="absolute top-4 right-4 text-slate-500 hover:text-slate-900"><i class="fas fa-times text-xl"></i></button>
+        <h3 id="gstNoteModalTitle" class="text-xl font-bold mb-1">Issue Credit / Debit Note</h3>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <p id="gstNoteModalSub" class="text-xs text-slate-500"></p>
+            <span id="gstNoteTaxBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 uppercase">CGST + SGST</span>
+        </div>
+
+        <form onsubmit="submitGstNote(event)" class="space-y-4">
+            <input type="hidden" id="gstNoteType" value="">
+            <input type="hidden" id="gstNoteRefId" value="">
+            <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Note Purpose</label>
+                <select id="gstNotePurpose" onchange="onGstNotePurposeChange()" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs font-semibold text-slate-900">
+                    <option value="return">Return Goods (Adjusts Catalog Stock)</option>
+                    <option value="discount">Post-Sale / Purchase Discount (No Stock Change)</option>
+                    <option value="reduction">Rate Difference / Refund / Amount Reduction (No Stock Change)</option>
                 </select>
             </div>
-
-            <div class="grid grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Unit Cost (₹)</label>
-                    <input type="number" step="0.01" id="purCost" required value="0.00" oninput="calcPurTotal()" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 text-sm focus:outline-none focus:border-rose-500 font-semibold">
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Note Number (Optional)</label>
+                    <input type="text" id="gstNoteNumber" placeholder="Auto-generated if blank"
+                        class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs font-mono text-slate-900">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Quantity</label>
-                    <input type="number" id="purQty" required value="1" min="1" oninput="calcPurTotal()" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 text-sm focus:outline-none focus:border-rose-500 font-semibold">
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Reason</label>
+                    <input type="text" id="gstNoteReason" placeholder="Return / Rate difference"
+                        class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs text-slate-900">
                 </div>
             </div>
 
-            <div class="p-3 bg-rose-50 border border-rose-200/30 rounded-xl flex justify-between items-center">
-                <span class="text-xs font-bold text-rose-700 uppercase">Gross Outflow Total</span>
-                <span id="purTotalLabel" class="text-lg font-black text-rose-700">₹0.00</span>
+            <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-2">
+                <div class="flex items-center justify-between px-1 pb-1 border-b border-slate-200/70">
+                    <span id="gnItemsBoxTitle" class="text-[10px] font-bold uppercase text-slate-500">Select Items &amp; Return Quantities (Partial / Single-Item Supported)</span>
+                    <div class="flex items-center gap-2 text-[10px] font-bold">
+                        <button type="button" onclick="toggleAllGstNoteRows(true)" class="text-indigo-600 hover:underline">Select All</button>
+                        <span class="text-slate-300">|</span>
+                        <button type="button" onclick="toggleAllGstNoteRows(false)" class="text-slate-500 hover:underline">Clear All</button>
+                    </div>
+                </div>
+                <div class="text-[10px] font-bold uppercase text-slate-500 grid grid-cols-12 gap-2 px-1">
+                    <div id="gnColCheckHeader" class="col-span-1 text-center">Ret</div>
+                    <div id="gnColItemHeader" class="col-span-4">Item</div>
+                    <div id="gnColSoldRateHeader" class="col-span-2 hidden">Sold Rate (₹)</div>
+                    <div id="gnColQtyHeader" class="col-span-2">Return Qty</div>
+                    <div id="gnColRateHeader" class="col-span-3">Rate (₹)</div>
+                    <div class="col-span-2">GST %</div>
+                </div>
+                <div id="gstNoteItemsContainer" class="space-y-2"></div>
             </div>
 
-            <button type="submit" class="w-full bg-gradient-to-r from-rose-600 to-rose-800 text-white font-bold py-3 rounded-xl mt-2 hover:opacity-90 transition-opacity shadow-md uppercase text-xs tracking-wider">
-                Post Procurement Invoice
+            <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input type="checkbox" id="gstNoteStockToggle" checked class="rounded border-slate-300 text-indigo-600">
+                <span id="gstNoteStockLabel">Adjust product stock automatically</span>
+            </label>
+
+            <div class="p-3 bg-indigo-50/70 border border-indigo-200/60 rounded-xl space-y-1">
+                <div class="flex justify-between items-center text-xs text-slate-600 font-semibold">
+                    <span>Taxable Value</span>
+                    <span id="gnSubtotalLabel">₹0.00</span>
+                </div>
+                <div class="flex justify-between items-center text-xs text-slate-600 font-semibold">
+                    <span id="gnGstTitle">GST Adjustment</span>
+                    <span id="gnGstLabel">₹0.00</span>
+                </div>
+                <div class="flex justify-between items-center pt-1 border-t border-indigo-200/60">
+                    <span class="text-xs font-bold text-indigo-700 uppercase">Total Note Value</span>
+                    <span id="gnTotalLabel" class="text-lg font-black text-indigo-700">₹0.00</span>
+                </div>
+            </div>
+
+            <button type="submit" id="gstNoteSubmitBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl text-xs uppercase tracking-wider shadow-md">
+                Save Note
             </button>
         </form>
     </div>
@@ -431,27 +866,35 @@
 {% endblock %}
 
 {% block scripts %}
+{{ products_data|json_script:"pur-products-data" }}
 <script>
     function switchTab(tabName) {
         const salesBtn = document.getElementById('tabBtnSales');
         const purchasesBtn = document.getElementById('tabBtnPurchases');
-        const gstBtn = document.getElementById('tabBtnGst');
+        const salesGstBtn = document.getElementById('tabBtnSalesGst');
+        const purchaseGstBtn = document.getElementById('tabBtnPurchaseGst');
+        const creditNotesBtn = document.getElementById('tabBtnCreditNotes');
+        const debitNotesBtn = document.getElementById('tabBtnDebitNotes');
         
         const salesView = document.getElementById('salesView');
         const purchasesView = document.getElementById('purchasesView');
-        const gstView = document.getElementById('gstView');
+        const salesGstView = document.getElementById('salesGstView');
+        const purchaseGstView = document.getElementById('purchaseGstView');
+        const creditNotesView = document.getElementById('creditNotesView');
+        const debitNotesView = document.getElementById('debitNotesView');
         
         const addBtn = document.getElementById('ledgerActionBtn');
 
         // Reset states
-        [salesBtn, purchasesBtn, gstBtn].forEach(btn => {
+        [salesBtn, purchasesBtn, salesGstBtn, purchaseGstBtn, creditNotesBtn, debitNotesBtn].forEach(btn => {
+            if (!btn) return;
             btn.classList.remove('bg-white', 'text-slate-800', 'shadow-sm');
             btn.classList.add('text-slate-500');
         });
-        [salesView, purchasesView, gstView].forEach(view => {
-            view.classList.add('hidden');
+        [salesView, purchasesView, salesGstView, purchaseGstView, creditNotesView, debitNotesView].forEach(view => {
+            if (view) view.classList.add('hidden');
         });
-        addBtn.classList.add('hidden');
+        if (addBtn) addBtn.classList.add('hidden');
 
         // Activate requested state
         if (tabName === 'sales') {
@@ -462,43 +905,747 @@
             purchasesBtn.classList.add('bg-white', 'text-slate-800', 'shadow-sm');
             purchasesBtn.classList.remove('text-slate-500');
             purchasesView.classList.remove('hidden');
-            addBtn.classList.remove('hidden');
-        } else if (tabName === 'gst') {
-            gstBtn.classList.add('bg-white', 'text-slate-800', 'shadow-sm');
-            gstBtn.classList.remove('text-slate-500');
-            gstView.classList.remove('hidden');
+            if (addBtn) addBtn.classList.remove('hidden');
+        } else if (tabName === 'sales_gst' && salesGstBtn && salesGstView) {
+            salesGstBtn.classList.add('bg-white', 'text-slate-800', 'shadow-sm');
+            salesGstBtn.classList.remove('text-slate-500');
+            salesGstView.classList.remove('hidden');
+        } else if (tabName === 'purchase_gst' && purchaseGstBtn && purchaseGstView) {
+            purchaseGstBtn.classList.add('bg-white', 'text-slate-800', 'shadow-sm');
+            purchaseGstBtn.classList.remove('text-slate-500');
+            purchaseGstView.classList.remove('hidden');
+        } else if (tabName === 'credit_notes' && creditNotesBtn && creditNotesView) {
+            creditNotesBtn.classList.add('bg-white', 'text-slate-800', 'shadow-sm');
+            creditNotesBtn.classList.remove('text-slate-500');
+            creditNotesView.classList.remove('hidden');
+        } else if (tabName === 'debit_notes' && debitNotesBtn && debitNotesView) {
+            debitNotesBtn.classList.add('bg-white', 'text-slate-800', 'shadow-sm');
+            debitNotesBtn.classList.remove('text-slate-500');
+            debitNotesView.classList.remove('hidden');
         }
     }
 
+    document.addEventListener('DOMContentLoaded', function () {
+        const params = new URLSearchParams(window.location.search);
+        const tab = params.get('tab');
+        if (tab) switchTab(tab);
+    });
+
+    function closeGstNoteModal() {
+        const m = document.getElementById('gstNoteModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+    }
+
+    function calcGstNoteTotal() {
+        const type = document.getElementById('gstNoteType').value;
+        let sub = 0, gst = 0, total = 0;
+        document.querySelectorAll('.gst-note-row').forEach(row => {
+            const checked = row.querySelector('.gn-include')?.checked;
+            if (!checked) return;
+            const qty = parseInt(row.querySelector('.gn-qty')?.value || '0', 10) || 0;
+            const rate = parseFloat(row.querySelector('.gn-rate')?.value || '0') || 0;
+            const gstPct = parseFloat(row.querySelector('.gn-gst')?.value || '0') || 0;
+            if (qty <= 0) return;
+            if (type === 'credit') {
+                const lineGross = qty * rate;
+                const lineGst = gstPct > 0 ? lineGross * (gstPct / (100 + gstPct)) : 0;
+                sub += lineGross - lineGst;
+                gst += lineGst;
+                total += lineGross;
+            } else {
+                const lineSub = qty * rate;
+                const lineGst = lineSub * (gstPct / 100);
+                sub += lineSub;
+                gst += lineGst;
+                total += lineSub + lineGst;
+            }
+        });
+        document.getElementById('gnSubtotalLabel').textContent = '₹' + sub.toFixed(2);
+        document.getElementById('gnGstLabel').textContent = '₹' + gst.toFixed(2);
+        document.getElementById('gnTotalLabel').textContent = '₹' + total.toFixed(2);
+    }
+
+    function toggleGstNoteRow(cb) {
+        const row = cb.closest('.gst-note-row');
+        if (!row) return;
+        const active = cb.checked;
+        const purpose = document.getElementById('gstNotePurpose')?.value || 'return';
+        row.classList.toggle('opacity-50', !active);
+        row.querySelectorAll('.gn-qty, .gn-rate, .gn-gst').forEach(inp => {
+            inp.disabled = !active;
+        });
+        if (active) {
+            const qtyEl = row.querySelector('.gn-qty');
+            const rateEl = row.querySelector('.gn-rate');
+            if (purpose === 'return') {
+                if (qtyEl && row.dataset.maxQty) qtyEl.value = row.dataset.maxQty;
+                if (rateEl && row.dataset.origRate) rateEl.value = row.dataset.origRate;
+            } else {
+                if (qtyEl) qtyEl.value = '1';
+                if (rateEl && rateEl.value === row.dataset.origRate) rateEl.value = '0.00';
+            }
+        }
+        calcGstNoteTotal();
+    }
+
+    function toggleAllGstNoteRows(selectAll) {
+        document.querySelectorAll('.gst-note-row .gn-include').forEach(cb => {
+            cb.checked = selectAll;
+            toggleGstNoteRow(cb);
+        });
+    }
+
+    function renderGstNoteRows(items, priceKey) {
+        const box = document.getElementById('gstNoteItemsContainer');
+        const noteType = document.getElementById('gstNoteType').value;
+        const qtyPrefix = noteType === 'debit' ? 'Purchased' : 'Billed';
+        box.innerHTML = '';
+        items.forEach(it => {
+            const row = document.createElement('div');
+            row.className = 'gst-note-row grid grid-cols-12 gap-2 items-center transition-opacity opacity-50';
+            const maxQty = parseFloat(it.quantity || 1);
+            const origRate = Number(it[priceKey] || 0).toFixed(2);
+            row.dataset.maxQty = String(maxQty);
+            row.dataset.origRate = origRate;
+            row.innerHTML = `
+                <input type="hidden" class="gn-pid" value="${it.product_id || ''}">
+                <div class="col-span-1 flex justify-center">
+                    <input type="checkbox" onchange="toggleGstNoteRow(this)" class="gn-include rounded border-slate-300 text-indigo-600 cursor-pointer" title="Include in Note">
+                </div>
+                <div class="gn-name-col col-span-4">
+                    <input type="text" readonly value="${(it.product_name || 'Item').replace(/"/g, '&quot;')}"
+                        class="gn-name w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2 text-xs font-semibold text-slate-700" title="${qtyPrefix} Qty: ${maxQty}">
+                    <span class="block text-[10px] text-slate-600 font-semibold mt-0.5 px-1">${qtyPrefix}: ${maxQty} @ ₹${origRate}</span>
+                </div>
+                <div class="gn-sold-rate-col col-span-2 hidden">
+                    <input type="text" readonly value="₹${origRate}"
+                        class="w-full bg-slate-100 border border-slate-200 rounded-lg py-1.5 px-2 text-xs font-semibold text-slate-600">
+                </div>
+                <div class="col-span-2">
+                    <input type="number" step="0.001" min="0.001" max="${maxQty}" value="${maxQty}" disabled oninput="calcGstNoteTotal()" title="Return Qty (Max: ${maxQty})"
+                        class="gn-qty w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2 text-xs font-semibold text-slate-800">
+                </div>
+                <div class="gn-rate-col col-span-3">
+                    <input type="number" step="0.01" min="0" value="${Number(it[priceKey] || 0).toFixed(2)}" disabled oninput="calcGstNoteTotal()"
+                        class="gn-rate w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2 text-xs font-semibold text-slate-800">
+                </div>
+                <div class="col-span-2">
+                    <input type="number" step="0.01" min="0" value="${Number(it.gst_rate || 0).toFixed(2)}" disabled oninput="calcGstNoteTotal()"
+                        class="gn-gst w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2 text-xs font-semibold text-slate-800">
+                </div>
+            `;
+            box.appendChild(row);
+        });
+        calcGstNoteTotal();
+    }
+
+    function openCreditNoteModal(invoiceId) {
+        fetch(`/billing/invoice/${invoiceId}/items-api/`)
+            .then(r => r.json())
+            .then(data => {
+                if (data.status !== 'success') {
+                    showToast(data.message || 'Could not load invoice.', 'error');
+                    return;
+                }
+                document.getElementById('gstNoteType').value = 'credit';
+                document.getElementById('gstNoteRefId').value = invoiceId;
+                document.getElementById('gstNoteModalTitle').textContent = `Issue Credit Note (INV-${invoiceId})`;
+                document.getElementById('gstNoteModalSub').textContent = `Reduces Outward Sales GST for ${data.invoice.customer_name}. Set Qty to 0 for items not returned.`;
+                document.getElementById('gstNoteTaxBadge').textContent = data.invoice.is_igst ? 'IGST (Inter-State)' : 'CGST + SGST';
+                document.getElementById('gnGstTitle').textContent = 'Sales GST Reduced';
+                document.getElementById('gstNoteSubmitBtn').textContent = 'Save Draft Credit Note';
+                document.getElementById('gstNotePurpose').value = 'return';
+                document.getElementById('gstNoteReason').value = 'Sales Return / Adjustment';
+                document.getElementById('gstNoteNumber').value = '';
+                document.getElementById('gstNoteStockLabel').textContent = 'Restore returned item quantities back to Catalog stock';
+                document.getElementById('gstNoteStockToggle').checked = true;
+                renderGstNoteRows(data.invoice.items || [], 'unit_price');
+                onGstNotePurposeChange();
+                const m = document.getElementById('gstNoteModal');
+                m.classList.remove('hidden');
+                m.classList.add('flex');
+            });
+    }
+
+    function openDebitNoteModal(purchaseId) {
+        fetch(`/inventory/purchase/edit/${purchaseId}/`)
+            .then(r => r.json())
+            .then(data => {
+                if (data.status !== 'success') {
+                    showToast(data.message || 'Could not load purchase.', 'error');
+                    return;
+                }
+                document.getElementById('gstNoteType').value = 'debit';
+                document.getElementById('gstNoteRefId').value = purchaseId;
+                document.getElementById('gstNoteModalTitle').textContent = `Issue Debit Note (PUR-${purchaseId})`;
+                document.getElementById('gstNoteModalSub').textContent = 'Reduces Purchase Input GST (ITC). Set Qty to 0 for items not returned.';
+                document.getElementById('gstNoteTaxBadge').textContent = data.purchase.is_igst ? 'IGST (Inter-State)' : 'CGST + SGST';
+                document.getElementById('gnGstTitle').textContent = 'Input GST (ITC) Reduced';
+                document.getElementById('gstNoteSubmitBtn').textContent = 'Save Draft Debit Note';
+                document.getElementById('gstNotePurpose').value = 'return';
+                document.getElementById('gstNoteReason').value = 'Purchase Return / Rate Difference';
+                document.getElementById('gstNoteNumber').value = '';
+                document.getElementById('gstNoteStockLabel').textContent = 'Deduct returned item quantities from Catalog stock';
+                document.getElementById('gstNoteStockToggle').checked = true;
+                renderGstNoteRows(data.purchase.items || [], 'unit_cost');
+                onGstNotePurposeChange();
+                const m = document.getElementById('gstNoteModal');
+                m.classList.remove('hidden');
+                m.classList.add('flex');
+            });
+    }
+
+    function onGstNotePurposeChange() {
+        const purpose = document.getElementById('gstNotePurpose').value;
+        const type = document.getElementById('gstNoteType').value;
+        const stockToggle = document.getElementById('gstNoteStockToggle');
+        const reasonInput = document.getElementById('gstNoteReason');
+        const checkHdr = document.getElementById('gnColCheckHeader');
+        const itemHdr = document.getElementById('gnColItemHeader');
+        const soldRateHdr = document.getElementById('gnColSoldRateHeader');
+        const qtyHdr = document.getElementById('gnColQtyHeader');
+        const rateHdr = document.getElementById('gnColRateHeader');
+        const boxTitle = document.getElementById('gnItemsBoxTitle');
+
+        if (purpose === 'return') {
+            stockToggle.checked = true;
+            reasonInput.value = type === 'credit' ? 'Sales Return / Adjustment' : 'Purchase Return / Adjustment';
+            if (checkHdr) checkHdr.textContent = 'Ret';
+            if (itemHdr) { itemHdr.classList.remove('col-span-3'); itemHdr.classList.add('col-span-4'); }
+            if (soldRateHdr) soldRateHdr.classList.add('hidden');
+            if (qtyHdr) qtyHdr.textContent = 'Return Qty';
+            if (rateHdr) { rateHdr.textContent = 'Rate (₹)'; rateHdr.classList.remove('col-span-2'); rateHdr.classList.add('col-span-3'); }
+            if (boxTitle) boxTitle.textContent = 'Select Items & Return Quantities (Partial / Single-Item Supported)';
+            document.querySelectorAll('.gst-note-row').forEach(row => {
+                const nameCol = row.querySelector('.gn-name-col');
+                const soldCol = row.querySelector('.gn-sold-rate-col');
+                const rateCol = row.querySelector('.gn-rate-col');
+                if (nameCol) { nameCol.classList.remove('col-span-3'); nameCol.classList.add('col-span-4'); }
+                if (soldCol) soldCol.classList.add('hidden');
+                if (rateCol) { rateCol.classList.remove('col-span-2'); rateCol.classList.add('col-span-3'); }
+                const qtyEl = row.querySelector('.gn-qty');
+                const rateEl = row.querySelector('.gn-rate');
+                if (qtyEl && row.dataset.maxQty) qtyEl.value = row.dataset.maxQty;
+                if (rateEl && row.dataset.origRate) rateEl.value = row.dataset.origRate;
+            });
+        } else {
+            stockToggle.checked = false;
+            const isDisc = (purpose === 'discount');
+            reasonInput.value = isDisc
+                ? (type === 'credit' ? 'Post-Sale Discount' : 'Purchase Discount')
+                : 'Rate Difference / Amount Reduction';
+            if (checkHdr) checkHdr.textContent = 'Inc';
+            if (itemHdr) { itemHdr.classList.remove('col-span-4'); itemHdr.classList.add('col-span-3'); }
+            if (soldRateHdr) {
+                soldRateHdr.textContent = type === 'debit' ? 'Pur. Rate (₹)' : 'Sold Rate (₹)';
+                soldRateHdr.classList.remove('hidden');
+            }
+            if (qtyHdr) qtyHdr.textContent = 'Multiplier';
+            if (rateHdr) { rateHdr.textContent = isDisc ? 'Discount (₹)' : 'Adj. Amt (₹)'; rateHdr.classList.remove('col-span-3'); rateHdr.classList.add('col-span-2'); }
+            if (boxTitle) boxTitle.textContent = isDisc
+                ? 'Select Item(s) & Enter Discount Amount (No Stock Change)'
+                : 'Select Item(s) & Enter Reduction / Refund Amount (No Stock Change)';
+            document.querySelectorAll('.gst-note-row').forEach(row => {
+                const nameCol = row.querySelector('.gn-name-col');
+                const soldCol = row.querySelector('.gn-sold-rate-col');
+                const rateCol = row.querySelector('.gn-rate-col');
+                if (nameCol) { nameCol.classList.remove('col-span-4'); nameCol.classList.add('col-span-3'); }
+                if (soldCol) soldCol.classList.remove('hidden');
+                if (rateCol) { rateCol.classList.remove('col-span-3'); rateCol.classList.add('col-span-2'); }
+                const qtyEl = row.querySelector('.gn-qty');
+                const rateEl = row.querySelector('.gn-rate');
+                if (qtyEl) qtyEl.value = '1';
+                if (rateEl && rateEl.value === row.dataset.origRate) rateEl.value = '0.00';
+            });
+        }
+        calcGstNoteTotal();
+    }
+
+    function submitGstNote(event) {
+        event.preventDefault();
+        const type = document.getElementById('gstNoteType').value;
+        const refId = document.getElementById('gstNoteRefId').value;
+        const items = [];
+        document.querySelectorAll('.gst-note-row').forEach(row => {
+            const checked = row.querySelector('.gn-include')?.checked;
+            const qty = parseFloat(row.querySelector('.gn-qty').value || '0');
+            if (checked && qty > 0) {
+                const obj = {
+                    product_id: row.querySelector('.gn-pid').value,
+                    product_name: row.querySelector('.gn-name').value,
+                    quantity: qty,
+                    gst_rate: parseFloat(row.querySelector('.gn-gst').value || '0'),
+                };
+                if (type === 'credit') obj.unit_price = parseFloat(row.querySelector('.gn-rate').value || '0');
+                else obj.unit_cost = parseFloat(row.querySelector('.gn-rate').value || '0');
+                items.push(obj);
+            }
+        });
+        if (!items.length) {
+            showToast('Enter quantity > 0 for at least one item.', 'error');
+            return;
+        }
+        const fd = new FormData();
+        fd.append('items_json', JSON.stringify(items));
+        fd.append('note_number', document.getElementById('gstNoteNumber').value);
+        fd.append('reason', document.getElementById('gstNoteReason').value);
+        if (type === 'credit') {
+            fd.append('invoice_id', refId);
+            fd.append('restore_stock', document.getElementById('gstNoteStockToggle').checked ? 'true' : 'false');
+        } else {
+            fd.append('purchase_id', refId);
+            fd.append('deduct_stock', document.getElementById('gstNoteStockToggle').checked ? 'true' : 'false');
+        }
+        const url = type === 'credit' ? '/billing/credit-note/add/' : '/inventory/debit-note/add/';
+        fetch(url, { method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token }}' }, body: fd })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    closeGstNoteModal();
+                    showToast(type === 'credit' ? 'Credit Note saved as Draft! Click Issue to apply to stock & GST.' : 'Debit Note saved as Draft! Click Issue to apply to stock & GST.', 'success');
+                    setTimeout(() => window.location.reload(), 900);
+                } else {
+                    showToast(data.message || 'Failed to save note.', 'error');
+                }
+            });
+    }
+
+    function issueGstNote(type, noteId) {
+        if (!confirm(`Issue this ${type === 'credit' ? 'Credit Note' : 'Debit Note'}? Stock, GST, and Revenue will be updated and it can no longer be deleted.`)) return;
+        const url = type === 'credit' ? `/billing/credit-note/issue/${noteId}/` : `/inventory/debit-note/issue/${noteId}/`;
+        fetch(url, { method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token }}' } })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    showToast('Note issued and stock/GST updated.', 'success');
+                    setTimeout(() => window.location.reload(), 800);
+                } else {
+                    showToast(data.message || 'Failed to issue note.', 'error');
+                }
+            });
+    }
+
+    function cancelGstNote(type, noteId) {
+        if (!confirm(`Cancel this ${type === 'credit' ? 'Credit Note' : 'Debit Note'}? It will remain in Document Summary as Cancelled and its stock adjustment will be reversed.`)) return;
+        const url = type === 'credit' ? `/billing/credit-note/cancel/${noteId}/` : `/inventory/debit-note/cancel/${noteId}/`;
+        fetch(url, { method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token }}' } })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    showToast('Note marked as Cancelled and stock adjusted.', 'success');
+                    setTimeout(() => window.location.reload(), 800);
+                } else {
+                    showToast(data.message || 'Failed to cancel note.', 'error');
+                }
+            });
+    }
+
+    function deleteGstNote(type, noteId) {
+        if (!confirm(`Delete this ${type === 'credit' ? 'Credit Note' : 'Debit Note'}? Stock adjustment will be reversed.`)) return;
+        const url = type === 'credit' ? `/billing/credit-note/delete/${noteId}/` : `/inventory/debit-note/delete/${noteId}/`;
+        fetch(url, { method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token }}' } })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    showToast('Note deleted and stock adjusted.', 'success');
+                    setTimeout(() => window.location.reload(), 800);
+                } else {
+                    showToast(data.message || 'Failed to delete note.', 'error');
+                }
+            });
+    }
+
+    const purchaseProductsList = JSON.parse(document.getElementById('pur-products-data').textContent || '[]');
+
     function openAddPurchaseModal() {
+        document.getElementById('editPurchaseId').value = '';
+        document.getElementById('purModalTitle').textContent = 'Add Purchase Invoice';
+        document.getElementById('purSubmitBtn').textContent = 'Post Procurement Invoice';
+        document.getElementById('purSupplier').value = '';
+        document.getElementById('purInvoice').value = '';
+        document.getElementById('purPayment').value = 'CASH';
+        document.getElementById('purGstMode').value = 'auto';
+        const container = document.getElementById('purItemsContainer');
+        container.innerHTML = '';
+        addPurchaseItemRow();
+        calcPurTotal();
         document.getElementById('addPurchaseModal').classList.remove('hidden');
         document.getElementById('addPurchaseModal').classList.add('flex');
     }
+
+    function openEditPurchaseModal(purchaseId) {
+        fetch(`/inventory/purchase/edit/${purchaseId}/`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.status !== 'success') {
+                    showToast(data.message || 'Failed to load purchase details.', 'error');
+                    return;
+                }
+                const p = data.purchase;
+                document.getElementById('editPurchaseId').value = p.id;
+                document.getElementById('purModalTitle').textContent = `Edit Purchase Invoice (PUR-${p.id})`;
+                document.getElementById('purSubmitBtn').textContent = 'Update Procurement Invoice';
+                document.getElementById('purSupplier').value = p.supplier_id || '';
+                document.getElementById('purInvoice').value = p.invoice_number || '';
+                document.getElementById('purPayment').value = p.payment_method || 'CASH';
+                document.getElementById('purGstMode').value = p.is_igst ? 'igst' : 'auto';
+
+                const container = document.getElementById('purItemsContainer');
+                container.innerHTML = '';
+                if (p.items && p.items.length) {
+                    p.items.forEach(it => addPurchaseItemRow(it));
+                } else {
+                    addPurchaseItemRow();
+                }
+                calcPurTotal();
+                document.getElementById('addPurchaseModal').classList.remove('hidden');
+                document.getElementById('addPurchaseModal').classList.add('flex');
+            })
+            .catch(() => showToast('Network error loading purchase.', 'error'));
+    }
+
+    function deletePurchase(purchaseId, label) {
+        if (!confirm(`Are you sure you want to delete ${label}? Purchased stock quantities will be reversed.`)) return;
+        fetch(`/inventory/purchase/delete/${purchaseId}/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'success') {
+                showToast(`${label} deleted and stock adjusted.`, 'success');
+                setTimeout(() => window.location.reload(), 900);
+            } else {
+                showToast(data.message || 'Failed to delete purchase.', 'error');
+            }
+        })
+        .catch(() => showToast('Network error deleting purchase.', 'error'));
+    }
+
+    function addPurchaseItemRow(prefill) {
+        const container = document.getElementById('purItemsContainer');
+        if (!container) return;
+        const row = document.createElement('div');
+        row.className = 'pur-item-row grid grid-cols-12 gap-2 items-end bg-slate-50 border border-slate-200/80 rounded-xl p-3';
+        const pid = prefill ? String(prefill.product_id || '') : '';
+        const pname = prefill ? `${prefill.product_name} (${prefill.sku})` : '';
+        const pcost = prefill ? Number(prefill.unit_cost || 0).toFixed(2) : '0.00';
+        const pgst = prefill ? Number(prefill.gst_rate || 0).toFixed(2) : '0.00';
+        const pqty = prefill ? (prefill.quantity || 1) : 1;
+        row.innerHTML = `
+            <div class="col-span-12 sm:col-span-5 relative">
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Product / Service *</label>
+                <input type="hidden" class="pur-row-product-id" value="${pid}">
+                <input type="text" autocomplete="off" placeholder="Search or type new name..." value="${pname.replace(/"/g, '&quot;')}"
+                    onfocus="filterPurRowProducts(this)" oninput="onPurRowSearchInput(this)"
+                    class="pur-row-search w-full bg-white border border-slate-200 rounded-lg py-1.5 px-3 text-xs text-slate-900 focus:outline-none focus:border-rose-500">
+                <div class="pur-row-results hidden absolute left-0 right-0 top-full mt-1 max-h-48 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-2xl z-[200] divide-y divide-slate-100"></div>
+            </div>
+            <div class="col-span-4 sm:col-span-2">
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Unit Cost (₹)</label>
+                <input type="number" step="0.01" min="0" value="${pcost}" placeholder="0.00" oninput="calcPurTotal()"
+                    class="pur-row-cost w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-rose-500">
+            </div>
+            <div class="col-span-4 sm:col-span-2">
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">GST %</label>
+                <input type="number" step="0.01" min="0" value="${pgst}" placeholder="0" oninput="calcPurTotal()"
+                    class="pur-row-gst w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-rose-500">
+            </div>
+            <div class="col-span-3 sm:col-span-2">
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Qty</label>
+                <div class="flex gap-1">
+                    <input type="number" step="0.001" min="0.001" value="${pqty}" placeholder="1" oninput="calcPurTotal()"
+                        class="pur-row-qty w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-rose-500">
+                    <select class="pur-row-unit-mode hidden bg-white border border-slate-200 rounded-lg py-1.5 px-1 text-[10px] font-bold text-indigo-700 focus:outline-none focus:border-indigo-500" onchange="calcPurTotal()" title="Purchase Unit Conversion"></select>
+                </div>
+            </div>
+            <div class="col-span-1 flex justify-end pb-0.5">
+                <button type="button" onclick="removePurchaseItemRow(this)" class="w-7 h-7 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center transition-colors" title="Remove Item">
+                    <i class="fas fa-times text-xs"></i>
+                </button>
+            </div>
+            <div class="pur-new-item-fields hidden col-span-12 mt-1.5 pt-2.5 border-t border-slate-200/80 grid grid-cols-12 gap-2.5 items-end">
+                <div class="col-span-12 flex items-center justify-between gap-2 text-[10px] font-bold text-indigo-600">
+                    <span><i class="fas fa-sparkles mr-1"></i> New Catalog Item (auto-added to Products &amp; Services)</span>
+                </div>
+                <div class="col-span-6 sm:col-span-3">
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Item Type</label>
+                    <select class="pur-row-item-type w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2 text-[11px] font-semibold text-slate-800 focus:outline-none focus:border-indigo-500">
+                        <option value="PRODUCT">Product</option>
+                        <option value="SERVICE">Service</option>
+                    </select>
+                </div>
+                <div class="col-span-6 sm:col-span-3">
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Price (₹) *</label>
+                    <input type="number" step="0.01" min="0" placeholder="Selling Price"
+                        class="pur-row-sell-price w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2 text-[11px] font-semibold text-slate-800 focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="col-span-6 sm:col-span-3">
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">SKU</label>
+                    <input type="text" placeholder="Auto if blank"
+                        class="pur-row-sku w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2 text-[11px] font-mono text-slate-800 focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="col-span-6 sm:col-span-3">
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">HSN / SAC</label>
+                    <input type="text" placeholder="e.g. 8471"
+                        class="pur-row-hsn w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2 text-[11px] font-mono text-slate-800 focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="col-span-4 sm:col-span-3">
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Unit</label>
+                    <select class="pur-row-unit w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2 text-[11px] font-semibold text-slate-800 focus:outline-none focus:border-indigo-500">
+                        <option value="pcs">pcs</option>
+                        <option value="kg">kg</option>
+                        <option value="L">L</option>
+                        <option value="box">box</option>
+                    </select>
+                </div>
+                <div class="col-span-4 sm:col-span-3">
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Low Stock Alert</label>
+                    <input type="number" min="0" value="5" placeholder="5"
+                        class="pur-row-min-stock w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2 text-[11px] font-semibold text-slate-800 focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="col-span-4 sm:col-span-6">
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tamil Name (Optional)</label>
+                    <input type="text" placeholder="Optional Tamil name"
+                        class="pur-row-name-ta w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2 text-[11px] text-slate-800 focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="col-span-12">
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Product Image (Optional)</label>
+                    <input type="file" accept="image/*"
+                        class="pur-row-image w-full bg-white border border-slate-200 rounded-lg py-1 px-2 text-[11px] text-slate-600 file:mr-2.5 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-[10px] file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+                </div>
+            </div>
+        `;
+        container.appendChild(row);
+        calcPurTotal();
+    }
+
+    function removePurchaseItemRow(btn) {
+        const container = document.getElementById('purItemsContainer');
+        const row = btn.closest('.pur-item-row');
+        if (container && row && container.querySelectorAll('.pur-item-row').length > 1) {
+            row.remove();
+            calcPurTotal();
+        } else {
+            showToast('At least one product row is required.', 'info');
+        }
+    }
+
+    function onPurRowSearchInput(input) {
+        const row = input.closest('.pur-item-row');
+        row.querySelector('.pur-row-product-id').value = '';
+        const newFields = row.querySelector('.pur-new-item-fields');
+        if (newFields) {
+            newFields.classList.toggle('hidden', !input.value.trim());
+        }
+        filterPurRowProducts(input);
+    }
+
+    function filterPurRowProducts(input) {
+        const row = input.closest('.pur-item-row');
+        const resultsBox = row.querySelector('.pur-row-results');
+        const rawVal = input.value.trim();
+        const q = rawVal.toLowerCase();
+        const matches = (q
+            ? purchaseProductsList.filter(p => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q))
+            : purchaseProductsList
+        ).slice(0, 25);
+
+        let html = matches.map(p => `
+            <button type="button" onclick="selectPurRowProduct(this, '${p.id}', '${p.name.replace(/'/g, "\\'")}', '${p.sku.replace(/'/g, "\\'")}', '${p.gst_rate ?? 0}')"
+                class="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center justify-between gap-2 text-xs">
+                <span class="font-semibold text-slate-800 truncate">${p.name}</span>
+                <span class="text-[10px] font-mono text-slate-400 flex-shrink-0">${p.sku}</span>
+            </button>
+        `).join('');
+
+        if (rawVal) {
+            html += `
+                <button type="button" onclick="useAsNewPurProduct(this)"
+                    class="w-full text-left px-3 py-2 bg-indigo-50/70 hover:bg-indigo-100/70 flex items-center gap-2 text-xs font-bold text-indigo-700">
+                    <i class="fas fa-plus-circle"></i>
+                    <span>Add "${rawVal.replace(/</g, '&lt;')}" as New Product / Service</span>
+                </button>
+            `;
+        } else if (!matches.length) {
+            html = '<div class="p-2.5 text-[11px] text-slate-400 text-center">Type a name to add a new Product / Service</div>';
+        }
+        resultsBox.innerHTML = html;
+        resultsBox.classList.remove('hidden');
+    }
+
+    function useAsNewPurProduct(btn) {
+        const row = btn.closest('.pur-item-row');
+        row.querySelector('.pur-row-product-id').value = '';
+        const newFields = row.querySelector('.pur-new-item-fields');
+        if (newFields) newFields.classList.remove('hidden');
+        row.querySelector('.pur-row-results').classList.add('hidden');
+    }
+
+    function selectPurRowProduct(btn, id, name, sku, gstRate) {
+        const row = btn.closest('.pur-item-row');
+        row.querySelector('.pur-row-product-id').value = id;
+        row.querySelector('.pur-row-search').value = `${name} (${sku})`;
+        const newFields = row.querySelector('.pur-new-item-fields');
+        if (newFields) newFields.classList.add('hidden');
+        const gstInp = row.querySelector('.pur-row-gst');
+        if (gstInp && gstRate !== undefined) {
+            gstInp.value = Number(gstRate || 0).toFixed(2);
+            calcPurTotal();
+        }
+        const prod = purchaseProductsList.find(p => String(p.id) === String(id));
+        const unitModeSel = row.querySelector('.pur-row-unit-mode');
+        if (unitModeSel) {
+            if (prod && Number(prod.conversion_factor || 1) > 1 && prod.purchase_unit) {
+                unitModeSel.innerHTML = `<option value="purchase">${prod.purchase_unit} (×${prod.conversion_factor} ${prod.unit})</option><option value="base">${prod.unit}</option>`;
+                unitModeSel.classList.remove('hidden');
+            } else {
+                unitModeSel.innerHTML = '<option value="base">base</option>';
+                unitModeSel.classList.add('hidden');
+            }
+        }
+        row.querySelector('.pur-row-results').classList.add('hidden');
+    }
+
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('.pur-item-row')) {
+            document.querySelectorAll('.pur-row-results').forEach(el => el.classList.add('hidden'));
+        }
+    });
 
     function closeAddPurchaseModal() {
         document.getElementById('addPurchaseModal').classList.add('hidden');
         document.getElementById('addPurchaseModal').classList.remove('flex');
     }
 
+    function toggleQuickSupplierForm() {
+        const box = document.getElementById('quickSupplierBox');
+        if (box) {
+            box.classList.toggle('hidden');
+            if (!box.classList.contains('hidden')) {
+                document.getElementById('newSupName').focus();
+            }
+        }
+    }
+
+    function saveQuickSupplier() {
+        const name = (document.getElementById('newSupName').value || '').trim();
+        const phone = (document.getElementById('newSupPhone').value || '').trim();
+        const gstin = (document.getElementById('newSupGstin').value || '').trim();
+        if (!name) {
+            showToast('Please enter supplier name.', 'error');
+            return;
+        }
+        const formData = new FormData();
+        formData.append('name', name);
+        formData.append('phone', phone);
+        formData.append('gstin', gstin);
+
+        fetch('/inventory/supplier/add/', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+            body: formData
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'success') {
+                const sel = document.getElementById('purSupplier');
+                const opt = document.createElement('option');
+                opt.value = data.supplier.id;
+                opt.textContent = data.supplier.name;
+                opt.selected = true;
+                sel.appendChild(opt);
+                document.getElementById('newSupName').value = '';
+                document.getElementById('newSupPhone').value = '';
+                document.getElementById('newSupGstin').value = '';
+                document.getElementById('quickSupplierBox').classList.add('hidden');
+                showToast(`Supplier '${data.supplier.name}' added!`, 'success');
+            } else {
+                showToast(data.message || 'Failed to add supplier.', 'error');
+            }
+        })
+        .catch(() => showToast('Network error adding supplier.', 'error'));
+    }
+
     function calcPurTotal() {
-        const cost = parseFloat(document.getElementById('purCost').value) || 0;
-        const qty = parseInt(document.getElementById('purQty').value) || 0;
-        const total = cost * qty;
+        let total = 0;
+        let totalGst = 0;
+        document.querySelectorAll('.pur-item-row').forEach(row => {
+            const cost = parseFloat(row.querySelector('.pur-row-cost')?.value) || 0;
+            const gstPct = parseFloat(row.querySelector('.pur-row-gst')?.value) || 0;
+            const qty = parseFloat(row.querySelector('.pur-row-qty')?.value) || 0;
+            const taxable = cost * qty;
+            const lineGst = taxable * (gstPct / 100);
+            totalGst += lineGst;
+            total += taxable + lineGst;
+        });
+        const gstEl = document.getElementById('purGstLabel');
+        if (gstEl) gstEl.textContent = '₹' + totalGst.toFixed(2);
         document.getElementById('purTotalLabel').textContent = '₹' + total.toFixed(2);
     }
 
     function submitAddPurchase(event) {
         event.preventDefault();
+        const items = [];
+        const imageUploads = [];
+        let invalid = false;
+        document.querySelectorAll('.pur-item-row').forEach((row, idx) => {
+            const pid = row.querySelector('.pur-row-product-id')?.value;
+            const prodName = (row.querySelector('.pur-row-search')?.value || '').trim();
+            const cost = parseFloat(row.querySelector('.pur-row-cost')?.value || '0');
+            const gstPct = parseFloat(row.querySelector('.pur-row-gst')?.value || '0');
+            const qty = parseFloat(row.querySelector('.pur-row-qty')?.value || '0');
+            const unitMode = row.querySelector('.pur-row-unit-mode')?.value || 'base';
+            if ((!pid && !prodName) || isNaN(qty) || qty <= 0 || isNaN(cost) || cost < 0 || isNaN(gstPct) || gstPct < 0) {
+                invalid = true;
+            } else if (pid) {
+                items.push({ product_id: pid, unit_cost: cost, gst_rate: gstPct, quantity: qty, unit_mode: unitMode });
+            } else {
+                const itemType = row.querySelector('.pur-row-item-type')?.value || 'PRODUCT';
+                const sellPrice = row.querySelector('.pur-row-sell-price')?.value;
+                const sku = (row.querySelector('.pur-row-sku')?.value || '').trim();
+                const hsn = (row.querySelector('.pur-row-hsn')?.value || '').trim();
+                const unit = row.querySelector('.pur-row-unit')?.value || 'pcs';
+                const minStock = row.querySelector('.pur-row-min-stock')?.value || '5';
+                const nameTa = (row.querySelector('.pur-row-name-ta')?.value || '').trim();
+                const imgInput = row.querySelector('.pur-row-image');
+                if (imgInput && imgInput.files && imgInput.files[0]) {
+                    imageUploads.push({ idx, file: imgInput.files[0] });
+                }
+                items.push({
+                    product_id: '',
+                    product_name: prodName,
+                    item_type: itemType,
+                    selling_price: sellPrice !== '' ? parseFloat(sellPrice) : cost,
+                    sku: sku,
+                    hsn_code: hsn,
+                    unit: unit,
+                    min_stock_level: parseFloat(minStock) || 5,
+                    name_ta: nameTa,
+                    unit_cost: cost,
+                    gst_rate: gstPct,
+                    quantity: qty
+                });
+            }
+        });
+        if (invalid || !items.length) {
+            showToast('Please select or type a product/service name, valid cost, and quantity (> 0) for every row.', 'error');
+            return;
+        }
         
         const formData = new FormData();
         formData.append('supplier_id', document.getElementById('purSupplier').value);
         formData.append('invoice_number', document.getElementById('purInvoice').value);
         formData.append('payment_method', document.getElementById('purPayment').value);
-        formData.append('product_id', document.getElementById('purProduct').value);
-        formData.append('unit_cost', document.getElementById('purCost').value);
-        formData.append('quantity', document.getElementById('purQty').value);
+        formData.append('gst_mode', document.getElementById('purGstMode').value);
+        formData.append('items_json', JSON.stringify(items));
+        imageUploads.forEach(up => formData.append(`item_image_${up.idx}`, up.file));
 
-        fetch('/inventory/purchase/add/', {
+        const editId = document.getElementById('editPurchaseId').value;
+        const endpoint = editId ? `/inventory/purchase/edit/${editId}/` : '/inventory/purchase/add/';
+
+        fetch(endpoint, {
             method: 'POST',
             headers: {
                 'X-CSRFToken': '{{ csrf_token }}'
@@ -509,7 +1656,7 @@
         .then(data => {
             if(data.status === 'success') {
                 closeAddPurchaseModal();
-                showToast('Procurement Invoice successfully recorded!', 'success');
+                showToast(editId ? 'Procurement Invoice updated!' : 'Procurement Invoice successfully recorded!', 'success');
                 setTimeout(() => {
                     window.location.reload();
                 }, 1200);
@@ -661,7 +1808,7 @@
         document.getElementById('gstTotalTax').textContent = '₹' + totalGst.toFixed(2);
 
         // Render dynamic Slab Rate table body
-        const slabsTbody = document.querySelector('#gstView table tbody');
+        const slabsTbody = document.querySelector('#salesGstView table tbody');
         slabsTbody.innerHTML = '';
         const sortedRates = Object.keys(slabsMap).sort((a, b) => a - b);
         if (sortedRates.length === 0) {
@@ -696,6 +1843,51 @@
     // PDF Printer Trigger
     function printPDFReport() {
         window.print();
+    }
+
+    // CSV Exporter for Active Ledger Tab (Sales / Purchases / Sales GST / Purchase GST / Credit Notes / Debit Notes)
+    function exportActiveLedgerCSV() {
+        const tabs = [
+            { id: 'salesView', filename: 'sales_ledger.csv' },
+            { id: 'purchasesView', filename: 'purchase_ledger.csv' },
+            { id: 'salesGstView', filename: 'sales_gst_report.csv' },
+            { id: 'purchaseGstView', filename: 'purchase_gst_report.csv' },
+            { id: 'creditNotesView', filename: 'credit_notes.csv' },
+            { id: 'debitNotesView', filename: 'debit_notes.csv' }
+        ];
+        const activeTab = tabs.find(t => {
+            const el = document.getElementById(t.id);
+            return el && !el.classList.contains('hidden');
+        }) || tabs[0];
+
+        const container = document.getElementById(activeTab.id);
+        const table = container ? container.querySelector('table') : null;
+        if (!table) return;
+
+        const rows = [];
+        table.querySelectorAll('tr').forEach(tr => {
+            if (tr.style.display === 'none' || window.getComputedStyle(tr).display === 'none') return;
+            const cells = Array.from(tr.querySelectorAll('th, td')).map(cell => {
+                const text = cell.innerText
+                    .replace(/\s+/g, ' ')
+                    .trim()
+                    .replace(/₹\s*/g, 'Rs. ')
+                    .replace(/"/g, '""');
+                return `"${text}"`;
+            });
+            if (cells.length) rows.push(cells.join(','));
+        });
+
+        const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
+        const blob = new Blob([bom, rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = activeTab.filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(link.href);
+        if (typeof showToast === 'function') showToast(`Exported ${activeTab.filename}`, 'success');
     }
 </script>
 {% endblock %}

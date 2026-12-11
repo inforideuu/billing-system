@@ -1,0 +1,516 @@
+{% extends 'base.html' %}
+
+{% block title %}GST Returns & Reconciliation (GSTR-1 / 2B / 3B){% endblock %}
+{% block page_title %}GST Returns &amp; Reconciliation{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto pb-12 space-y-6">
+    <!-- Header & Period Filter -->
+    <div class="glass-card p-6 rounded-3xl border border-slate-200/80 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+            <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 uppercase tracking-wider">
+                GST Compliance Suite
+            </span>
+            <h1 class="text-2xl font-black text-slate-800 mt-2">GSTR-1, GSTR-2B &amp; GSTR-3B</h1>
+            <p class="text-xs text-slate-500 mt-1">
+                Includes Sales Invoices, Credit Notes, Purchases (with auto CGST/SGST/IGST), and Debit Notes.
+            </p>
+        </div>
+
+        <form method="GET" class="flex flex-wrap items-center gap-2">
+            <input type="month" name="month" value="{% if selected_month != 'all' %}{{ selected_month }}{% endif %}"
+                class="px-3.5 py-2 bg-slate-50 border {% if selected_month != 'all' %}border-indigo-500 ring-2 ring-indigo-500/20{% else %}border-slate-200{% endif %} rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-indigo-500">
+            <button type="submit"
+                class="px-4 py-2 rounded-xl text-xs font-bold transition-all {% if selected_month != 'all' %}bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-500/25 ring-2 ring-indigo-500/30{% else %}bg-slate-100 hover:bg-slate-200 text-slate-700{% endif %}">
+                {% if selected_month != 'all' %}<i class="fas fa-check mr-1"></i> {% endif %}Apply Month
+            </button>
+            <a href="?month=all"
+                class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all {% if selected_month == 'all' %}bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-500/25 ring-2 ring-indigo-500/30{% else %}bg-slate-100 hover:bg-slate-200 text-slate-700{% endif %}">
+                {% if selected_month == 'all' %}<i class="fas fa-check mr-1"></i> {% endif %}All Time
+            </a>
+            <a href="?month={{ selected_month }}&export=gstr1_json" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5">
+                <i class="fas fa-download"></i> GSTR-1 JSON
+            </a>
+        </form>
+    </div>
+
+    <!-- Tabs -->
+    <div class="glass-card rounded-3xl border border-slate-200/80 shadow-lg overflow-hidden">
+        <div class="border-b border-slate-200 px-6 py-3 bg-slate-50/70 flex flex-wrap gap-2">
+            <button type="button" onclick="switchGstTab('gstr1')" id="gstTabBtn-gstr1"
+                class="gst-tab-btn px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all {% if active_tab == 'gstr1' %}bg-white text-indigo-600 shadow-sm{% else %}text-slate-500 hover:text-slate-800{% endif %}">
+                <i class="fas fa-file-export mr-1.5"></i> GSTR-1 (Sales &amp; Credit Notes)
+            </button>
+            <button type="button" onclick="switchGstTab('gstr2b')" id="gstTabBtn-gstr2b"
+                class="gst-tab-btn px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all {% if active_tab == 'gstr2b' %}bg-white text-indigo-600 shadow-sm{% else %}text-slate-500 hover:text-slate-800{% endif %}">
+                <i class="fas fa-code-compare mr-1.5"></i> GSTR-2B Reconciliation
+            </button>
+            <button type="button" onclick="switchGstTab('gstr3b')" id="gstTabBtn-gstr3b"
+                class="gst-tab-btn px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all {% if active_tab == 'gstr3b' %}bg-white text-indigo-600 shadow-sm{% else %}text-slate-500 hover:text-slate-800{% endif %}">
+                <i class="fas fa-scale-balanced mr-1.5"></i> GSTR-3B Summary
+            </button>
+        </div>
+
+        <!-- TAB 1: GSTR-1 -->
+        <div id="gstTabPanel-gstr1" class="gst-tab-panel p-6 space-y-5 {% if active_tab != 'gstr1' %}hidden{% endif %}">
+            <!-- GSTR-1 Sub-Tabs + Search Bar -->
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div class="flex flex-wrap gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
+                    <button type="button" onclick="switchGstr1SubTab('b2b')" id="gstr1SubBtn-b2b"
+                        class="gstr1-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-600 shadow-sm transition-all">
+                        B2B ({{ b2b_invoices|length }})
+                    </button>
+                    <button type="button" onclick="switchGstr1SubTab('b2c')" id="gstr1SubBtn-b2c"
+                        class="gstr1-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all">
+                        B2C ({{ b2c_invoices|length }})
+                    </button>
+                    <button type="button" onclick="switchGstr1SubTab('cdnr')" id="gstr1SubBtn-cdnr"
+                        class="gstr1-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all">
+                        Credit Notes ({{ credit_notes|length }})
+                    </button>
+                    <button type="button" onclick="switchGstr1SubTab('hsn')" id="gstr1SubBtn-hsn"
+                        class="gstr1-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all">
+                        HSN Summary ({{ hsn_summary|length }})
+                    </button>
+                    <button type="button" onclick="switchGstr1SubTab('docs')" id="gstr1SubBtn-docs"
+                        class="gstr1-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all">
+                        Document Summary ({{ doc_summary|length }})
+                    </button>
+                </div>
+
+                <div class="relative w-full lg:w-72">
+                    <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                    <input type="text" id="gstr1SearchInput" oninput="onGstr1Search()" placeholder="Search invoice, customer, GSTIN, HSN..."
+                        class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:border-indigo-500">
+                </div>
+            </div>
+
+            <!-- B2B Invoices -->
+            <div id="gstr1SubPanel-b2b" class="gstr1-sub-panel">
+                <div class="overflow-x-auto max-h-[460px] border border-slate-200 rounded-2xl">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-slate-50 text-slate-500 uppercase font-bold sticky top-0 z-10 shadow-sm">
+                            <tr>
+                                <th class="py-3 px-4">Invoice</th>
+                                <th class="py-3 px-4">Date</th>
+                                <th class="py-3 px-4">Customer &amp; GSTIN</th>
+                                <th class="py-3 px-4 text-right">IGST</th>
+                                <th class="py-3 px-4 text-right">CGST</th>
+                                <th class="py-3 px-4 text-right">SGST</th>
+                                <th class="py-3 px-4 text-right">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            {% for inv in b2b_invoices %}
+                            <tr class="gstr1-row hover:bg-slate-50">
+                                <td class="py-3 px-4 font-mono font-bold">INV-{{ inv.id }}</td>
+                                <td class="py-3 px-4 text-slate-500">{{ inv.date|date:"d M Y" }}</td>
+                                <td class="py-3 px-4">
+                                    <span class="font-bold text-slate-800">{{ inv.customer.name }}</span>
+                                    <span class="block text-[10px] font-mono text-indigo-600">{{ inv.customer.gstin }}</span>
+                                </td>
+                                <td class="py-3 px-4 text-right font-mono">₹{{ inv.igst_amount }}</td>
+                                <td class="py-3 px-4 text-right font-mono">₹{{ inv.cgst_amount }}</td>
+                                <td class="py-3 px-4 text-right font-mono">₹{{ inv.sgst_amount }}</td>
+                                <td class="py-3 px-4 text-right font-bold">₹{{ inv.total_amount }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="7" class="py-8 text-center text-slate-400">No B2B invoices in this period.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- B2C Invoices -->
+            <div id="gstr1SubPanel-b2c" class="gstr1-sub-panel hidden">
+                <div class="overflow-x-auto max-h-[460px] border border-slate-200 rounded-2xl">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-slate-50 text-slate-500 uppercase font-bold sticky top-0 z-10 shadow-sm">
+                            <tr>
+                                <th class="py-3 px-4">Invoice</th>
+                                <th class="py-3 px-4">Date</th>
+                                <th class="py-3 px-4">Customer</th>
+                                <th class="py-3 px-4 text-right">IGST</th>
+                                <th class="py-3 px-4 text-right">CGST</th>
+                                <th class="py-3 px-4 text-right">SGST</th>
+                                <th class="py-3 px-4 text-right">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            {% for inv in b2c_invoices %}
+                            <tr class="gstr1-row hover:bg-slate-50">
+                                <td class="py-3 px-4 font-mono font-bold">INV-{{ inv.id }}</td>
+                                <td class="py-3 px-4 text-slate-500">{{ inv.date|date:"d M Y" }}</td>
+                                <td class="py-3 px-4 font-semibold">{{ inv.customer.name|default:"Walk-in Customer" }}</td>
+                                <td class="py-3 px-4 text-right font-mono">₹{{ inv.igst_amount }}</td>
+                                <td class="py-3 px-4 text-right font-mono">₹{{ inv.cgst_amount }}</td>
+                                <td class="py-3 px-4 text-right font-mono">₹{{ inv.sgst_amount }}</td>
+                                <td class="py-3 px-4 text-right font-bold">₹{{ inv.total_amount }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="7" class="py-8 text-center text-slate-400">No B2C invoices in this period.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- CDNR / Credit Notes -->
+            <div id="gstr1SubPanel-cdnr" class="gstr1-sub-panel hidden">
+                <div class="overflow-x-auto max-h-[460px] border border-slate-200 rounded-2xl">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-slate-50 text-slate-500 uppercase font-bold sticky top-0 z-10 shadow-sm">
+                            <tr>
+                                <th class="py-3 px-4">Note No</th>
+                                <th class="py-3 px-4">Date</th>
+                                <th class="py-3 px-4">Against Invoice</th>
+                                <th class="py-3 px-4">Reason</th>
+                                <th class="py-3 px-4 text-right">Taxable</th>
+                                <th class="py-3 px-4 text-right">GST Reduced</th>
+                                <th class="py-3 px-4 text-right">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            {% for cn in credit_notes %}
+                            <tr class="gstr1-row hover:bg-slate-50">
+                                <td class="py-3 px-4 font-mono font-bold text-rose-600">{{ cn.note_number|default:"CN" }}</td>
+                                <td class="py-3 px-4 text-slate-500">{{ cn.date|date:"d M Y" }}</td>
+                                <td class="py-3 px-4 font-mono">{% if cn.invoice %}INV-{{ cn.invoice.id }}{% else %}--{% endif %}</td>
+                                <td class="py-3 px-4">{{ cn.reason }}</td>
+                                <td class="py-3 px-4 text-right font-mono">₹{{ cn.subtotal }}</td>
+                                <td class="py-3 px-4 text-right font-bold text-rose-600">-₹{{ cn.gst_amount }}</td>
+                                <td class="py-3 px-4 text-right font-bold">₹{{ cn.total_amount }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="7" class="py-8 text-center text-slate-400">No credit notes in this period.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- HSN Summary -->
+            <div id="gstr1SubPanel-hsn" class="gstr1-sub-panel hidden">
+                <div class="overflow-x-auto max-h-[460px] border border-slate-200 rounded-2xl">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-slate-50 text-slate-500 uppercase font-bold sticky top-0 z-10 shadow-sm">
+                            <tr>
+                                <th class="py-3 px-4">HSN/SAC</th>
+                                <th class="py-3 px-4 text-right">Rate</th>
+                                <th class="py-3 px-4 text-right">Total Qty</th>
+                                <th class="py-3 px-4 text-right">Taxable Value</th>
+                                <th class="py-3 px-4 text-right">IGST</th>
+                                <th class="py-3 px-4 text-right">CGST</th>
+                                <th class="py-3 px-4 text-right">SGST</th>
+                                <th class="py-3 px-4 text-right">Total Value</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            {% for h in hsn_summary %}
+                            <tr class="gstr1-row hover:bg-slate-50">
+                                <td class="py-3 px-4 font-mono font-bold">{{ h.hsn }}</td>
+                                <td class="py-3 px-4 text-right">{{ h.rate }}%</td>
+                                <td class="py-3 px-4 text-right font-bold">{{ h.qty }}</td>
+                                <td class="py-3 px-4 text-right font-mono">₹{{ h.taxable|floatformat:2 }}</td>
+                                <td class="py-3 px-4 text-right font-mono">₹{{ h.igst|floatformat:2 }}</td>
+                                <td class="py-3 px-4 text-right font-mono">₹{{ h.cgst|floatformat:2 }}</td>
+                                <td class="py-3 px-4 text-right font-mono">₹{{ h.sgst|floatformat:2 }}</td>
+                                <td class="py-3 px-4 text-right font-bold">₹{{ h.total|floatformat:2 }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="8" class="py-8 text-center text-slate-400">No HSN data in this period.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Table 13: Document Summary -->
+            <div id="gstr1SubPanel-docs" class="gstr1-sub-panel hidden">
+                <div class="overflow-x-auto overflow-y-auto max-h-[420px] table-scroll rounded-xl border border-slate-100">
+                    <table class="w-full text-left border-collapse min-w-[720px]">
+                        <thead>
+                            <tr class="text-[11px] uppercase text-slate-500 bg-slate-50 border-b border-slate-200 font-bold">
+                                <th class="py-3 px-4">Nature of Document (Table 13)</th>
+                                <th class="py-3 px-4">Sr. No. From</th>
+                                <th class="py-3 px-4">Sr. No. To</th>
+                                <th class="py-3 px-4 text-right">Total Number</th>
+                                <th class="py-3 px-4 text-right">Cancelled</th>
+                                <th class="py-3 px-4 text-right">Net Issued</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-xs divide-y divide-slate-100">
+                            {% for d in doc_summary %}
+                            <tr class="gstr1-row hover:bg-slate-50/60" data-search="{{ d.nature|lower }} {{ d.from_no|lower }} {{ d.to_no|lower }}">
+                                <td class="py-3 px-4 font-semibold text-slate-800">{{ d.nature }}</td>
+                                <td class="py-3 px-4 font-mono font-bold text-indigo-700">{{ d.from_no }}</td>
+                                <td class="py-3 px-4 font-mono font-bold text-indigo-700">{{ d.to_no }}</td>
+                                <td class="py-3 px-4 text-right font-bold">{{ d.total_count }}</td>
+                                <td class="py-3 px-4 text-right font-medium text-rose-600">{{ d.cancelled }}</td>
+                                <td class="py-3 px-4 text-right font-black text-emerald-700">{{ d.net_issued }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="6" class="py-8 text-center text-slate-400">No documents issued in this period.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Pagination Bar (handles 1000+ records smoothly) -->
+            <div id="gstr1PaginationBar" class="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs text-slate-500">
+                <span id="gstr1PageInfo" class="font-semibold">Showing 0–0 of 0</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="gstr1PrevBtn" onclick="changeGstr1Page(-1)"
+                        class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 font-bold text-slate-700">
+                        Prev
+                    </button>
+                    <span id="gstr1PageNum" class="font-bold text-slate-700">Page 1 of 1</span>
+                    <button type="button" id="gstr1NextBtn" onclick="changeGstr1Page(1)"
+                        class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 font-bold text-slate-700">
+                        Next
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: GSTR-2B RECONCILIATION -->
+        <div id="gstTabPanel-gstr2b" class="gst-tab-panel p-6 space-y-6 {% if active_tab != 'gstr2b' %}hidden{% endif %}">
+            <div class="p-5 bg-slate-50 border border-slate-200 rounded-2xl space-y-4">
+                <form method="POST" enctype="multipart/form-data" class="flex flex-col sm:flex-row sm:items-end gap-4">
+                    {% csrf_token %}
+                    <input type="hidden" name="month" value="{{ selected_month }}">
+                    <input type="hidden" name="active_tab" value="gstr2b">
+                    <div class="flex-1">
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1.5">
+                            Upload GSTR-2B JSON (GST Portal) or CSV
+                        </label>
+                        <input type="file" name="gstr2b_file" accept=".json,.csv" required
+                            class="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700">
+                        <p class="text-[11px] text-slate-400 mt-1">CSV columns supported: GSTIN, Invoice No, Invoice Date, Taxable Value, IGST, CGST, SGST, Invoice Value</p>
+                    </div>
+                    <button type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md">
+                        <i class="fas fa-code-compare mr-1.5"></i> Reconcile with Purchases
+                    </button>
+                </form>
+                {% if sandbox_api_configured %}
+                <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                    <span class="text-xs text-slate-600 font-medium"><i class="fas fa-bolt text-indigo-500 mr-1"></i> Sandbox.co.in API Connected ({{ sandbox_api_env }})</span>
+                    <div class="flex items-center gap-2">
+                        <form method="POST" class="inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="month" value="{{ selected_month }}">
+                            <input type="hidden" name="active_tab" value="gstr2b">
+                            <input type="hidden" name="action" value="fetch_gstr2b_api">
+                            <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm">
+                                <i class="fas fa-cloud-download-alt mr-1.5"></i> Fetch GSTR-2B via API
+                            </button>
+                        </form>
+                        {% if recon_results %}
+                        <a href="?month={{ selected_month }}&export=gstr2b_csv" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold shadow-sm">
+                            <i class="fas fa-file-csv text-emerald-600 mr-1.5"></i> Download GSTR-2B CSV
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% elif recon_results %}
+                <div class="pt-3 border-t border-slate-200 flex justify-end">
+                    <a href="?month={{ selected_month }}&export=gstr2b_csv" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold shadow-sm">
+                        <i class="fas fa-file-csv text-emerald-600 mr-1.5"></i> Download GSTR-2B CSV
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+
+            {% if recon_results %}
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+                    <span class="text-[10px] font-bold text-emerald-700 uppercase">Matched</span>
+                    <p class="text-2xl font-black text-emerald-700">{{ recon_results.counts.matched }}</p>
+                </div>
+                <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+                    <span class="text-[10px] font-bold text-amber-700 uppercase">Amount Mismatch</span>
+                    <p class="text-2xl font-black text-amber-700">{{ recon_results.counts.mismatch }}</p>
+                </div>
+                <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200">
+                    <span class="text-[10px] font-bold text-rose-700 uppercase">Missing in 2B</span>
+                    <p class="text-2xl font-black text-rose-700">{{ recon_results.counts.missing_in_2b }}</p>
+                </div>
+                <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200">
+                    <span class="text-[10px] font-bold text-sky-700 uppercase">Missing in Books</span>
+                    <p class="text-2xl font-black text-sky-700">{{ recon_results.counts.missing_in_books }}</p>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto max-h-96 border border-slate-200 rounded-2xl">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead class="bg-slate-50 text-slate-500 uppercase font-bold sticky top-0">
+                        <tr>
+                            <th class="py-3 px-4">Status</th>
+                            <th class="py-3 px-4">Supplier &amp; GSTIN</th>
+                            <th class="py-3 px-4">Invoice No</th>
+                            <th class="py-3 px-4 text-right">Books GST</th>
+                            <th class="py-3 px-4 text-right">GSTR-2B GST</th>
+                            <th class="py-3 px-4 text-right">Difference</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for r in recon_results.rows %}
+                        <tr class="hover:bg-slate-50">
+                            <td class="py-3 px-4">
+                                {% if r.status == 'MATCHED' %}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Matched</span>
+                                {% elif r.status == 'MISMATCH' %}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Mismatch</span>
+                                {% elif r.status == 'MISSING_IN_2B' %}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">Missing in 2B</span>
+                                {% else %}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-700">Missing in Books</span>
+                                {% endif %}
+                            </td>
+                            <td class="py-3 px-4">
+                                <span class="font-bold text-slate-800">{{ r.supplier }}</span>
+                                <span class="block text-[10px] font-mono text-slate-400">{{ r.gstin }}</span>
+                            </td>
+                            <td class="py-3 px-4 font-mono font-bold">{{ r.invoice_no }}</td>
+                            <td class="py-3 px-4 text-right font-mono">₹{{ r.book_gst|floatformat:2 }}</td>
+                            <td class="py-3 px-4 text-right font-mono">₹{{ r.portal_gst|floatformat:2 }}</td>
+                            <td class="py-3 px-4 text-right font-bold font-mono {% if r.diff != 0 %}text-rose-600{% else %}text-emerald-600{% endif %}">
+                                ₹{{ r.diff|floatformat:2 }}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="p-10 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-2xl">
+                Upload your GSTR-2B JSON or CSV file above to reconcile against your Purchase Ledger.
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- TAB 3: GSTR-3B SUMMARY -->
+        <div id="gstTabPanel-gstr3b" class="gst-tab-panel p-6 space-y-6 {% if active_tab != 'gstr3b' %}hidden{% endif %}">
+            <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead class="bg-slate-50 text-slate-500 text-xs uppercase font-bold">
+                        <tr>
+                            <th class="py-3.5 px-5">GSTR-3B Section</th>
+                            <th class="py-3.5 px-5 text-right">Taxable Value</th>
+                            <th class="py-3.5 px-5 text-right">IGST</th>
+                            <th class="py-3.5 px-5 text-right">CGST</th>
+                            <th class="py-3.5 px-5 text-right">SGST</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        <tr>
+                            <td class="py-4 px-5 font-bold text-slate-800">3.1 Outward Supplies (Sales − Credit Notes)</td>
+                            <td class="py-4 px-5 text-right font-mono">₹{{ gstr3b.outward_taxable|floatformat:2 }}</td>
+                            <td class="py-4 px-5 text-right font-mono text-rose-600">₹{{ gstr3b.outward_igst|floatformat:2 }}</td>
+                            <td class="py-4 px-5 text-right font-mono text-rose-600">₹{{ gstr3b.outward_cgst|floatformat:2 }}</td>
+                            <td class="py-4 px-5 text-right font-mono text-rose-600">₹{{ gstr3b.outward_sgst|floatformat:2 }}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-4 px-5 font-bold text-slate-800">4. Eligible ITC (Purchases − Debit Notes)</td>
+                            <td class="py-4 px-5 text-right font-mono">₹{{ gstr3b.itc_taxable|floatformat:2 }}</td>
+                            <td class="py-4 px-5 text-right font-mono text-emerald-600">-₹{{ gstr3b.itc_igst|floatformat:2 }}</td>
+                            <td class="py-4 px-5 text-right font-mono text-emerald-600">-₹{{ gstr3b.itc_cgst|floatformat:2 }}</td>
+                            <td class="py-4 px-5 text-right font-mono text-emerald-600">-₹{{ gstr3b.itc_sgst|floatformat:2 }}</td>
+                        </tr>
+                        <tr class="bg-indigo-50/50 font-black">
+                            <td class="py-4 px-5 text-indigo-800">6.1 Net Tax Payable (Outward − Eligible ITC)</td>
+                            <td class="py-4 px-5 text-right text-indigo-800">Total: ₹{{ gstr3b.net_total_payable|floatformat:2 }}</td>
+                            <td class="py-4 px-5 text-right font-mono {% if gstr3b.net_igst >= 0 %}text-indigo-800{% else %}text-emerald-600{% endif %}">₹{{ gstr3b.net_igst|floatformat:2 }}</td>
+                            <td class="py-4 px-5 text-right font-mono {% if gstr3b.net_cgst >= 0 %}text-indigo-800{% else %}text-emerald-600{% endif %}">₹{{ gstr3b.net_cgst|floatformat:2 }}</td>
+                            <td class="py-4 px-5 text-right font-mono {% if gstr3b.net_sgst >= 0 %}text-indigo-800{% else %}text-emerald-600{% endif %}">₹{{ gstr3b.net_sgst|floatformat:2 }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="text-xs text-slate-500">
+                * Positive values indicate tax payable; negative values indicate Excess ITC Credit carried forward.
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function switchGstTab(tab) {
+    document.querySelectorAll('.gst-tab-panel').forEach(p => p.classList.add('hidden'));
+    document.querySelectorAll('.gst-tab-btn').forEach(b => {
+        b.classList.remove('bg-white', 'text-indigo-600', 'shadow-sm');
+        b.classList.add('text-slate-500');
+    });
+    const panel = document.getElementById('gstTabPanel-' + tab);
+    const btn = document.getElementById('gstTabBtn-' + tab);
+    if (panel) panel.classList.remove('hidden');
+    if (btn) {
+        btn.classList.add('bg-white', 'text-indigo-600', 'shadow-sm');
+        btn.classList.remove('text-slate-500');
+    }
+}
+
+let _gstr1SubTab = 'b2b';
+let _gstr1Page = 1;
+const _gstr1PageSize = 50;
+
+function switchGstr1SubTab(sub) {
+    _gstr1SubTab = sub;
+    _gstr1Page = 1;
+    document.querySelectorAll('.gstr1-sub-panel').forEach(p => p.classList.add('hidden'));
+    document.querySelectorAll('.gstr1-sub-btn').forEach(b => {
+        b.classList.remove('bg-white', 'text-indigo-600', 'shadow-sm');
+        b.classList.add('text-slate-600');
+    });
+    const panel = document.getElementById('gstr1SubPanel-' + sub);
+    const btn = document.getElementById('gstr1SubBtn-' + sub);
+    if (panel) panel.classList.remove('hidden');
+    if (btn) {
+        btn.classList.add('bg-white', 'text-indigo-600', 'shadow-sm');
+        btn.classList.remove('text-slate-600');
+    }
+    renderGstr1Page();
+}
+
+function onGstr1Search() {
+    _gstr1Page = 1;
+    renderGstr1Page();
+}
+
+function changeGstr1Page(delta) {
+    _gstr1Page += delta;
+    renderGstr1Page();
+}
+
+function renderGstr1Page() {
+    const panel = document.getElementById('gstr1SubPanel-' + _gstr1SubTab);
+    if (!panel) return;
+    const q = (document.getElementById('gstr1SearchInput')?.value || '').trim().toLowerCase();
+    const allRows = Array.from(panel.querySelectorAll('tr.gstr1-row'));
+    const matched = allRows.filter(r => !q || r.textContent.toLowerCase().includes(q));
+    const total = matched.length;
+    const totalPages = Math.max(1, Math.ceil(total / _gstr1PageSize));
+    _gstr1Page = Math.max(1, Math.min(_gstr1Page, totalPages));
+    const start = (_gstr1Page - 1) * _gstr1PageSize;
+    const end = start + _gstr1PageSize;
+
+    allRows.forEach(r => r.classList.add('hidden'));
+    matched.slice(start, end).forEach(r => r.classList.remove('hidden'));
+
+    const info = document.getElementById('gstr1PageInfo');
+    const pageNum = document.getElementById('gstr1PageNum');
+    const prevBtn = document.getElementById('gstr1PrevBtn');
+    const nextBtn = document.getElementById('gstr1NextBtn');
+    if (info) info.textContent = total ? `Showing ${start + 1}–${Math.min(end, total)} of ${total}` : 'Showing 0 of 0';
+    if (pageNum) pageNum.textContent = `Page ${_gstr1Page} of ${totalPages}`;
+    if (prevBtn) prevBtn.disabled = _gstr1Page <= 1;
+    if (nextBtn) nextBtn.disabled = _gstr1Page >= totalPages;
+}
+
+document.addEventListener('DOMContentLoaded', renderGstr1Page);
+</script>
+{% endblock %}

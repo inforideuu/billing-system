@@ -14,7 +14,8 @@
                    class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pl-10 pr-4 text-sm text-slate-900 focus:outline-none focus:border-red-500 transition-colors">
         </div>
         
-        <div class="flex gap-3">
+        {% if request.user.profile.role == 'ADMIN' %}
+        <div class="flex flex-wrap gap-3 w-full sm:w-auto justify-end">
             <button class="glass-btn px-4 py-2 rounded-xl text-sm flex items-center hover:bg-slate-100 transition-colors" onclick="exportInventory()">
                 <i class="fas fa-file-export mr-2 text-red-400"></i> Export
             </button>
@@ -22,10 +23,11 @@
                 <i class="fas fa-plus mr-2"></i> Add Item
             </button>
         </div>
+        {% endif %}
     </div>
 
     <!-- Inventory Table -->
-    <div class="overflow-x-auto">
+    <div class="overflow-x-auto overflow-y-auto max-h-[520px] table-scroll">
         <table class="w-full text-left border-collapse min-w-[800px]">
             <thead>
                 <tr class="text-slate-500 text-sm border-b border-slate-200">
@@ -36,7 +38,9 @@
                     <th class="pb-3 px-4">Price</th>
                     <th class="pb-3 px-4">Stock</th>
                     <th class="pb-3 px-4 text-center">Status</th>
+                    {% if request.user.profile.role == 'ADMIN' %}
                     <th class="pb-3 px-4 text-right">Actions</th>
+                    {% endif %}
                 </tr>
             </thead>
             <tbody class="text-sm">
@@ -64,7 +68,7 @@
                                     {% endif %}
                                 {% endif %}
                             </div>
-                            <span class="font-medium">{{ product.name }}</span>
+                            <span class="font-medium" data-en-name="{{ product.name }}" data-ta-name="{{ product.name_ta|default:'' }}">{{ product.name }}</span>
                         </div>
                     </td>
                     <td class="py-4 px-4 text-red-500 font-semibold">₹{{ product.price }}</td>
@@ -72,26 +76,30 @@
                         {% if product.item_type == 'SERVICE' %}
                         <span class="text-slate-400 italic text-xs font-normal">N/A</span>
                         {% else %}
-                        {{ product.stock_quantity }}
+                        {{ product.stock_quantity|floatformat:"-3" }} <span class="text-xs text-slate-400">{{ product.unit|default:"pcs" }}</span>
                         {% endif %}
                     </td>
                     <td class="py-4 px-4 text-center">
                         {% if product.item_type == 'SERVICE' %}
                         <span class="bg-emerald-100 text-emerald-600 text-xs font-medium px-2.5 py-1 rounded-full">Active</span>
-                        {% elif product.is_low_stock %}
-                        <span class="bg-rose-100 text-rose-600 text-xs font-medium px-2.5 py-1 rounded-full">Low Stock</span>
+                        {% elif product.stock_quantity <= 0 %}
+                        <span class="bg-rose-100 text-rose-700 text-xs font-bold px-2.5 py-1 rounded-full">Out of Stock</span>
+                        {% elif product.is_low_stock and request.user.profile.business.low_stock_alerts_enabled %}
+                        <span class="bg-amber-100 text-amber-700 text-xs font-medium px-2.5 py-1 rounded-full">Low Stock</span>
                         {% else %}
                         <span class="bg-emerald-100 text-emerald-600 text-xs font-medium px-2.5 py-1 rounded-full">In Stock</span>
                         {% endif %}
                     </td>
+                    {% if request.user.profile.role == 'ADMIN' %}
                     <td class="py-4 px-4 text-right space-x-2">
-                        <button onclick="openEditProductModal({{ product.id }}, '{{ product.sku|escapejs }}', '{{ product.name|escapejs }}', '{{ product.price }}', '{{ product.hsn_code|default:''|escapejs }}', '{{ product.gst_rate|default:'18' }}', '{{ product.item_type }}', '{{ product.stock_quantity }}')" class="text-red-400 hover:text-red-300 transition-colors" title="Edit">
+                        <button type="button" onclick="openEditProductModal({{ product.id }}, '{{ product.sku|escapejs }}', '{{ product.name|escapejs }}', '{{ product.price }}', '{{ product.hsn_code|default:''|escapejs }}', '{{ product.gst_rate|default:'18' }}', '{{ product.item_type }}', '{{ product.stock_quantity|floatformat:"-3" }}', '{{ product.min_stock_level|default:'5'|floatformat:"-3" }}', '{{ product.name_ta|default:''|escapejs }}', '{{ product.unit|default:'pcs'|escapejs }}', '{{ product.purchase_unit|default:''|escapejs }}', '{{ product.conversion_factor|default:'1'|floatformat:"-3" }}')" class="text-red-400 hover:text-red-300 transition-colors" title="Edit">
                             <i class="fas fa-edit"></i>
                         </button>
-                        <button onclick="confirmDeleteProduct({{ product.id }}, '{{ product.name|escapejs }}')" class="text-red-400 hover:text-red-300 transition-colors" title="Delete">
+                        <button type="button" data-id="{{ product.id }}" data-name="{{ product.name }}" onclick="confirmDeleteProduct(this.dataset.id, this.dataset.name)" class="text-red-400 hover:text-red-300 transition-colors" title="Delete">
                             <i class="fas fa-trash"></i>
                         </button>
                     </td>
+                    {% endif %}
                 </tr>
                 {% endfor %}
             </tbody>
@@ -100,6 +108,7 @@
 
 </div>
 
+{% if request.user.profile.role == 'ADMIN' %}
 <!-- Add Product Modal -->
 <div id="addProductModal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-black/30 backdrop-blur-sm">
     <div class="glass-panel w-full max-w-md p-6 rounded-2xl animate-slide-up mx-4 relative">
@@ -115,31 +124,82 @@
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Name / Description</label>
-                <input type="text" id="addName" required placeholder="e.g. Wireless Mouse or Consultation Fees" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+                <input type="text" id="addName" required maxlength="200" placeholder="e.g. Wireless Mouse or Consultation Fees" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
             </div>
-            <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Name in Tamil <span class="text-slate-400 font-normal normal-case">(Optional)</span></label>
+                <input type="text" id="addNameTa" maxlength="200" placeholder="எ.கா. கோதுமை மாவு அல்லது ஆலோசனை கட்டணம்" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                     <label class="block text-sm font-medium text-slate-600 mb-1">SKU</label>
-                    <input type="text" id="addSku" required class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+                    <input type="text" id="addSku" required maxlength="50" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-slate-900 focus:outline-none focus:border-red-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">Unit</label>
+                    <select id="addUnit" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-slate-900 focus:outline-none focus:border-red-500">
+                        <option value="pcs">pcs</option>
+                        <option value="kg">kg</option>
+                        <option value="g">g</option>
+                        <option value="L">L</option>
+                        <option value="ml">ml</option>
+                        <option value="box">box</option>
+                        <option value="pack">pack</option>
+                        <option value="bag">bag</option>
+                        <option value="bottle">bottle</option>
+                        <option value="dozen">dozen</option>
+                        <option value="meter">meter</option>
+                        <option value="service">service</option>
+                    </select>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-slate-600 mb-1">Price (₹)</label>
-                    <input type="number" step="0.01" id="addPrice" required class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+                    <input type="number" step="0.01" min="0.01" id="addPrice" required class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-slate-900 focus:outline-none focus:border-red-500">
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <label class="block text-sm font-medium text-slate-600 mb-1">HSN/SAC Code</label>
-                    <input type="text" id="addHsn" placeholder="e.g. 8471" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+                    <input type="text" id="addHsn" maxlength="20" placeholder="e.g. 8471" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
                 </div>
+                {% if request.user.profile.business.gst_enabled %}
                 <div>
                     <label class="block text-sm font-medium text-slate-600 mb-1">GST Rate (%)</label>
-                    <input type="number" value="18" id="addGst" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+                    <input type="number" step="0.01" min="0" max="100" value="18" id="addGst" required class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+                </div>
+                {% else %}
+                <input type="hidden" id="addGst" value="0">
+                {% endif %}
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Purchase Unit (Opt.)</label>
+                    <select id="addPurchaseUnit" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-sm text-slate-900 focus:outline-none focus:border-red-500">
+                        <option value="">Same as Selling Unit</option>
+                        <option value="box">box</option>
+                        <option value="pack">pack</option>
+                        <option value="bag">bag</option>
+                        <option value="dozen">dozen</option>
+                        <option value="kg">kg</option>
+                        <option value="L">L</option>
+                        <option value="meter">meter</option>
+                        <option value="carton">carton</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Conversion (Selling Units / Purchase Unit)</label>
+                    <input type="number" step="0.001" min="0.001" value="1" id="addConvFactor" placeholder="e.g. 12 or 1000" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-sm text-slate-900 focus:outline-none focus:border-red-500">
                 </div>
             </div>
-            <div id="stockWrapper">
-                <label class="block text-sm font-medium text-slate-600 mb-1">Initial Stock</label>
-                <input type="number" value="0" id="addStock" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+            <div id="stockWrapper" class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">Initial Stock</label>
+                    <input type="number" step="0.001" value="0" min="0" id="addStock" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">Low Stock Threshold</label>
+                    <input type="number" step="0.001" value="5" min="0" id="addMinStock" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+                </div>
             </div>
             <div>
                 <label class="block text-sm font-medium text-slate-600 mb-1">Product Image (Optional)</label>
@@ -168,31 +228,82 @@
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Name / Description</label>
-                <input type="text" id="editName" required placeholder="e.g. Wireless Mouse or Consultation Fees" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+                <input type="text" id="editName" required maxlength="200" placeholder="e.g. Wireless Mouse or Consultation Fees" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
             </div>
-            <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Name in Tamil <span class="text-slate-400 font-normal normal-case">(Optional)</span></label>
+                <input type="text" id="editNameTa" maxlength="200" placeholder="எ.கா. கோதுமை மாவு அல்லது ஆலோசனை கட்டணம்" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                     <label class="block text-sm font-medium text-slate-600 mb-1">SKU</label>
-                    <input type="text" id="editSku" required class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+                    <input type="text" id="editSku" required maxlength="50" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-slate-900 focus:outline-none focus:border-red-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">Unit</label>
+                    <select id="editUnit" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-slate-900 focus:outline-none focus:border-red-500">
+                        <option value="pcs">pcs</option>
+                        <option value="kg">kg</option>
+                        <option value="g">g</option>
+                        <option value="L">L</option>
+                        <option value="ml">ml</option>
+                        <option value="box">box</option>
+                        <option value="pack">pack</option>
+                        <option value="bag">bag</option>
+                        <option value="bottle">bottle</option>
+                        <option value="dozen">dozen</option>
+                        <option value="meter">meter</option>
+                        <option value="service">service</option>
+                    </select>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-slate-600 mb-1">Price (₹)</label>
-                    <input type="number" step="0.01" id="editPrice" required class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+                    <input type="number" step="0.01" min="0.01" id="editPrice" required class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-slate-900 focus:outline-none focus:border-red-500">
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <label class="block text-sm font-medium text-slate-600 mb-1">HSN/SAC Code</label>
-                    <input type="text" id="editHsn" placeholder="e.g. 8471" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+                    <input type="text" id="editHsn" maxlength="20" placeholder="e.g. 8471" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
                 </div>
+                {% if request.user.profile.business.gst_enabled %}
                 <div>
                     <label class="block text-sm font-medium text-slate-600 mb-1">GST Rate (%)</label>
-                    <input type="number" id="editGst" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+                    <input type="number" step="0.01" min="0" max="100" id="editGst" required class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+                </div>
+                {% else %}
+                <input type="hidden" id="editGst" value="0">
+                {% endif %}
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Purchase Unit (Opt.)</label>
+                    <select id="editPurchaseUnit" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-sm text-slate-900 focus:outline-none focus:border-red-500">
+                        <option value="">Same as Selling Unit</option>
+                        <option value="box">box</option>
+                        <option value="pack">pack</option>
+                        <option value="bag">bag</option>
+                        <option value="dozen">dozen</option>
+                        <option value="kg">kg</option>
+                        <option value="L">L</option>
+                        <option value="meter">meter</option>
+                        <option value="carton">carton</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Conversion (Selling Units / Purchase Unit)</label>
+                    <input type="number" step="0.001" min="0.001" value="1" id="editConvFactor" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-sm text-slate-900 focus:outline-none focus:border-red-500">
                 </div>
             </div>
-            <div id="editStockWrapper">
-                <label class="block text-sm font-medium text-slate-600 mb-1">Stock Quantity</label>
-                <input type="number" id="editStock" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+            <div id="editStockWrapper" class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">Stock Quantity</label>
+                    <input type="number" step="0.001" min="0" id="editStock" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">Low Stock Threshold</label>
+                    <input type="number" step="0.001" min="0" id="editMinStock" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 text-slate-900 focus:outline-none focus:border-red-500">
+                </div>
             </div>
             <div>
                 <label class="block text-sm font-medium text-slate-600 mb-1">Product Image (Optional Override)</label>
@@ -215,18 +326,20 @@
         <p class="text-slate-500 text-sm mb-6 leading-relaxed">Are you absolutely sure you want to delete <span id="deleteItemName" class="font-semibold text-slate-800"></span>? This operation cannot be undone.</p>
         <input type="hidden" id="deleteProductId">
         <div class="flex gap-3 justify-center">
-            <button onclick="closeDeleteModal()" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-all uppercase">
+            <button type="button" onclick="closeDeleteModal()" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-all uppercase">
                 Cancel
             </button>
-            <button onclick="executeDeleteProduct()" class="px-5 py-2.5 bg-gradient-to-r from-red-500 to-rose-600 text-white font-black rounded-xl text-xs shadow-md transition-all uppercase">
+            <button type="button" id="confirmDeleteProductBtn" onclick="executeDeleteProduct()" class="px-5 py-2.5 bg-gradient-to-r from-red-500 to-rose-600 text-white font-black rounded-xl text-xs shadow-md transition-all uppercase">
                 Confirm Delete
             </button>
         </div>
     </div>
 </div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
+{% if request.user.profile.role == 'ADMIN' %}
 <script>
     function exportInventory() {
         showToast('Exporting inventory to CSV...', 'info');
@@ -254,22 +367,49 @@
         if(type === 'SERVICE') {
             wrapper.classList.add('hidden');
             document.getElementById('addStock').value = '0';
+            document.getElementById('addMinStock').value = '0';
         } else {
             wrapper.classList.remove('hidden');
         }
     }
 
+    function validateProductInputs(prefix) {
+        const type = document.getElementById(prefix + 'Type').value;
+        const name = document.getElementById(prefix + 'Name').value.trim();
+        const sku = document.getElementById(prefix + 'Sku').value.trim();
+        const price = parseFloat(document.getElementById(prefix + 'Price').value);
+        const gst = parseFloat(document.getElementById(prefix + 'Gst').value);
+        const stock = parseInt(document.getElementById(prefix + 'Stock').value || '0', 10);
+        const minStock = parseInt(document.getElementById(prefix + 'MinStock').value || '0', 10);
+
+        if (!name) { showToast('Item name cannot be blank.', 'error'); return false; }
+        if (!sku) { showToast('SKU is required.', 'error'); return false; }
+        if (isNaN(price) || price <= 0) { showToast('Price must be greater than ₹0.', 'error'); return false; }
+        if (isNaN(gst) || gst < 0 || gst > 100) { showToast('GST rate must be between 0% and 100%.', 'error'); return false; }
+        if (type === 'PRODUCT' && (isNaN(stock) || stock < 0 || isNaN(minStock) || minStock < 0)) {
+            showToast('Stock and Low Stock Threshold cannot be negative.', 'error');
+            return false;
+        }
+        return true;
+    }
+
     function submitAddProduct(event) {
         event.preventDefault();
+        if (!validateProductInputs('add')) return;
         
         const formData = new FormData();
         formData.append('item_type', document.getElementById('addType').value);
-        formData.append('name', document.getElementById('addName').value);
-        formData.append('sku', document.getElementById('addSku').value);
+        formData.append('name', document.getElementById('addName').value.trim());
+        formData.append('name_ta', document.getElementById('addNameTa').value.trim());
+        formData.append('sku', document.getElementById('addSku').value.trim());
         formData.append('hsn_code', document.getElementById('addHsn').value);
         formData.append('price', document.getElementById('addPrice').value);
         formData.append('stock', document.getElementById('addStock').value);
+        formData.append('min_stock_level', document.getElementById('addMinStock').value);
         formData.append('gst_rate', document.getElementById('addGst').value);
+        formData.append('unit', document.getElementById('addUnit').value);
+        formData.append('purchase_unit', document.getElementById('addPurchaseUnit').value);
+        formData.append('conversion_factor', document.getElementById('addConvFactor').value || '1');
         
         const imgInput = document.getElementById('addImage');
         if (imgInput.files.length > 0) {
@@ -297,15 +437,20 @@
         });
     }
 
-    function openEditProductModal(id, sku, name, price, hsn, gst, type, stock) {
+    function openEditProductModal(id, sku, name, price, hsn, gst, type, stock, minStock, nameTa, unit, purchaseUnit, convFactor) {
         document.getElementById('editProductId').value = id;
         document.getElementById('editSku').value = sku;
         document.getElementById('editName').value = name;
+        document.getElementById('editNameTa').value = nameTa || '';
+        document.getElementById('editUnit').value = unit || 'pcs';
+        document.getElementById('editPurchaseUnit').value = purchaseUnit || '';
+        document.getElementById('editConvFactor').value = convFactor || '1';
         document.getElementById('editPrice').value = price;
         document.getElementById('editHsn').value = hsn;
         document.getElementById('editGst').value = gst;
         document.getElementById('editType').value = type;
         document.getElementById('editStock').value = stock;
+        document.getElementById('editMinStock').value = minStock !== undefined ? minStock : 5;
         
         toggleEditTypeFields();
         document.getElementById('editProductModal').classList.remove('hidden');
@@ -323,6 +468,7 @@
         if(type === 'SERVICE') {
             wrapper.classList.add('hidden');
             document.getElementById('editStock').value = '0';
+            document.getElementById('editMinStock').value = '0';
         } else {
             wrapper.classList.remove('hidden');
         }
@@ -330,16 +476,22 @@
 
     function submitEditProduct(event) {
         event.preventDefault();
+        if (!validateProductInputs('edit')) return;
         const id = document.getElementById('editProductId').value;
         
         const formData = new FormData();
         formData.append('item_type', document.getElementById('editType').value);
-        formData.append('name', document.getElementById('editName').value);
-        formData.append('sku', document.getElementById('editSku').value);
+        formData.append('name', document.getElementById('editName').value.trim());
+        formData.append('name_ta', document.getElementById('editNameTa').value.trim());
+        formData.append('sku', document.getElementById('editSku').value.trim());
         formData.append('hsn_code', document.getElementById('editHsn').value);
         formData.append('price', document.getElementById('editPrice').value);
         formData.append('stock', document.getElementById('editStock').value);
+        formData.append('min_stock_level', document.getElementById('editMinStock').value);
         formData.append('gst_rate', document.getElementById('editGst').value);
+        formData.append('unit', document.getElementById('editUnit').value);
+        formData.append('purchase_unit', document.getElementById('editPurchaseUnit').value);
+        formData.append('conversion_factor', document.getElementById('editConvFactor').value || '1');
         
         const imgInput = document.getElementById('editImage');
         if (imgInput.files.length > 0) {
@@ -380,28 +532,47 @@
 
     function executeDeleteProduct() {
         const id = document.getElementById('deleteProductId').value;
-        
+        const btn = document.getElementById('confirmDeleteProductBtn');
+        if (!id) return;
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'DELETING...';
+        }
+
         fetch(`/inventory/delete/${id}/`, {
             method: 'POST',
             headers: {
                 'X-CSRFToken': '{{ csrf_token }}'
             }
         })
-        .then(res => res.json())
+        .then(async res => {
+            const text = await res.text();
+            try {
+                return JSON.parse(text);
+            } catch (e) {
+                throw new Error('Server returned an unexpected response.');
+            }
+        })
         .then(data => {
             closeDeleteModal();
-            if(data.status === 'success') {
+            if (data.status === 'success') {
                 showToast('Item deleted successfully!', 'success');
-                setTimeout(() => { window.location.reload(); }, 1000);
+                setTimeout(() => { window.location.reload(); }, 900);
             } else {
-                // Provides helpful message if restricted by protected sales invoice relationships!
-                showToast('Cannot delete: ' + data.message, 'error');
+                showToast('Cannot delete: ' + (data.message || 'Unknown error'), 'error');
             }
         })
         .catch(err => {
             closeDeleteModal();
-            showToast('Network error occurred.', 'error');
+            showToast(err.message || 'Network error occurred.', 'error');
+        })
+        .finally(() => {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Confirm Delete';
+            }
         });
     }
 </script>
+{% endif %}
 {% endblock %}

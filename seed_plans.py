@@ -55,15 +55,36 @@ def seed_plans():
         price_6_months=9999.00,
         price_year=17999.00,
         max_cashiers=-1,
+        max_branches=0,
         description="The complete intelligent store solution. Unlocks all features including Smart AI Insights, Demand Forecasting, Dynamic Auto-Pricing, and unlimited cashier accounts.",
         has_festival_offers=True,
         has_batch_tracking=True,
         has_smart_insights=True,
         has_forecasting=True,
         has_dynamic_pricing=True,
-        has_advanced_reports=True
+        has_advanced_reports=True,
+        has_multi_branch=False
     )
     print("Created 'Premium' Plan.")
+
+    # 4. Premium Plus Plan
+    premium_plus = Plan.objects.create(
+        name="Premium Plus",
+        price_3_months=7499.00,
+        price_6_months=13999.00,
+        price_year=24999.00,
+        max_cashiers=-1,
+        max_branches=5,
+        description="All Premium features plus Multi-Branch Management. Create isolated sub-branches under one Head Branch subscription with a Centralized Branch Dashboard.",
+        has_festival_offers=True,
+        has_batch_tracking=True,
+        has_smart_insights=True,
+        has_forecasting=True,
+        has_dynamic_pricing=True,
+        has_advanced_reports=True,
+        has_multi_branch=True
+    )
+    print("Created 'Premium Plus' Plan.")
 
     # Update existing businesses with no plan
     for business in Business.objects.all():

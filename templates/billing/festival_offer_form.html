@@ -22,8 +22,13 @@
                     <input type="text" name="name" required placeholder="e.g. Diwali Mega Sale" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-red-400 focus:ring-2 focus:ring-red-100 outline-none transition-all">
                 </div>
                 <div class="space-y-2">
-                    <label class="block text-sm font-bold text-slate-700">Priority (Higher = Priority)</label>
-                    <input type="number" name="priority" value="0" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-red-400 focus:ring-2 focus:ring-red-100 outline-none transition-all">
+                    <label class="block text-sm font-bold text-slate-700">Priority</label>
+                    <select name="priority" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-red-400 focus:ring-2 focus:ring-red-100 outline-none transition-all bg-white">
+                        <option value="1">Low</option>
+                        <option value="2" selected>Medium</option>
+                        <option value="3">High</option>
+                        <option value="4">Very High</option>
+                    </select>
                 </div>
             </div>
 
@@ -68,22 +73,36 @@
                     </label>
                 </div>
 
-                <div id="scope_section" class="grid grid-cols-1 md:grid-cols-2 gap-6 hidden">
+                <div id="scope_section" class="hidden">
                     <div class="space-y-2">
-                        <label class="block text-sm font-bold text-slate-700">Select Products</label>
-                        <select name="products" multiple class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-red-400 focus:ring-2 focus:ring-red-100 outline-none h-40">
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="block text-sm font-bold text-slate-700">
+                                Select Products <span id="selectedProductsCount" class="ml-1 px-2 py-0.5 rounded-full bg-red-50 text-red-600 text-xs font-bold">0 selected</span>
+                            </label>
+                            <div class="flex items-center gap-2 text-xs font-semibold">
+                                <button type="button" onclick="toggleVisibleOfferProducts(true)" class="text-indigo-600 hover:underline">Select Visible</button>
+                                <span class="text-slate-300">|</span>
+                                <button type="button" onclick="toggleVisibleOfferProducts(false)" class="text-slate-500 hover:text-rose-600">Clear</button>
+                            </div>
+                        </div>
+                        <div class="relative">
+                            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                            <input type="text" id="offerProductSearch" oninput="filterOfferProducts()" placeholder="Search by product name or SKU..."
+                                class="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 focus:border-red-400 focus:ring-2 focus:ring-red-100 outline-none text-sm">
+                        </div>
+                        <div id="offerProductsList" class="max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-100 p-1">
                             {% for product in products %}
-                            <option value="{{ product.id }}">{{ product.name }} ({{ product.sku }})</option>
+                            <label class="offer-product-item flex items-center justify-between gap-2 px-3 py-2 rounded-lg hover:bg-slate-50 cursor-pointer text-sm" data-search="{{ product.name|lower }} {{ product.sku|lower }}">
+                                <span class="flex items-center gap-2.5 min-w-0">
+                                    <input type="checkbox" name="products" value="{{ product.id }}" onchange="updateOfferProductCount()" class="offer-product-cb w-4 h-4 rounded text-red-600 focus:ring-red-500 border-slate-300">
+                                    <span class="font-medium text-slate-800 truncate">{{ product.name }}</span>
+                                </span>
+                                <span class="text-[11px] font-mono text-slate-400 flex-shrink-0">{{ product.sku }}</span>
+                            </label>
+                            {% empty %}
+                            <p class="text-xs text-slate-400 text-center py-6">No products found.</p>
                             {% endfor %}
-                        </select>
-                    </div>
-                    <div class="space-y-2">
-                        <label class="block text-sm font-bold text-slate-700">Select Categories</label>
-                        <select name="categories" multiple class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-red-400 focus:ring-2 focus:ring-red-100 outline-none h-40">
-                            {% for category in categories %}
-                            <option value="{{ category.id }}">{{ category.name }}</option>
-                            {% endfor %}
-                        </select>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -110,6 +129,31 @@ function toggleScope(applyToAll) {
 // Initial call
 document.addEventListener('DOMContentLoaded', () => {
     toggleScope(document.getElementById('apply_to_all').checked);
+    updateOfferProductCount();
 });
+
+function filterOfferProducts() {
+    const q = (document.getElementById('offerProductSearch')?.value || '').toLowerCase().trim();
+    document.querySelectorAll('.offer-product-item').forEach(item => {
+        const hay = item.dataset.search || '';
+        item.classList.toggle('hidden', q !== '' && !hay.includes(q));
+    });
+}
+
+function updateOfferProductCount() {
+    const checked = document.querySelectorAll('.offer-product-cb:checked').length;
+    const badge = document.getElementById('selectedProductsCount');
+    if (badge) badge.textContent = `${checked} selected`;
+}
+
+function toggleVisibleOfferProducts(checked) {
+    document.querySelectorAll('.offer-product-item').forEach(item => {
+        if (!item.classList.contains('hidden')) {
+            const cb = item.querySelector('.offer-product-cb');
+            if (cb) cb.checked = checked;
+        }
+    });
+    updateOfferProductCount();
+}
 </script>
 {% endblock %}

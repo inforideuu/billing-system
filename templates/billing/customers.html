@@ -6,32 +6,71 @@
 {% block content %}
 <div class="glass-panel p-6 rounded-2xl animate-slide-up">
     
-    <div class="flex justify-between items-center mb-6">
+    <div class="flex flex-wrap justify-between items-center gap-4 mb-5">
         <h3 class="text-xl font-semibold text-slate-800">All Customers</h3>
         <button class="bg-gradient-to-r from-red-600 to-orange-600 text-white font-semibold px-4 py-2 rounded-xl text-sm flex items-center hover:scale-105 transition-transform" onclick="openAddModal()">
             <i class="fas fa-plus mr-2"></i> Add Customer
         </button>
     </div>
 
-    <div class="overflow-x-auto">
+    <!-- Search & Date Filter Bar -->
+    <div class="mb-5 p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80 flex flex-wrap items-center gap-3">
+        <div class="relative flex-1 min-w-[210px]">
+            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="text" id="customerSearch" oninput="filterCustomers()" placeholder="Search by name, phone, email{% if request.user.profile.business.gst_enabled %}, or GSTIN{% endif %}..."
+                class="w-full bg-white border border-slate-200 rounded-xl py-2 pl-9 pr-3 text-xs text-slate-800 focus:outline-none focus:border-red-500 transition-colors">
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="text-[11px] font-bold text-slate-500 uppercase">From</span>
+            <input type="date" id="custStartDate" onchange="filterCustomers()"
+                class="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-red-500">
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="text-[11px] font-bold text-slate-500 uppercase">To</span>
+            <input type="date" id="custEndDate" onchange="filterCustomers()"
+                class="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-red-500">
+        </div>
+        <button type="button" onclick="clearCustomerFilters()" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors">
+            Reset
+        </button>
+    </div>
+
+    <div class="overflow-x-auto overflow-y-auto max-h-[520px] table-scroll">
         <table class="w-full text-left border-collapse min-w-[800px]">
             <thead>
                 <tr class="text-slate-500 text-sm border-b border-slate-200">
                     <th class="pb-3 px-4 font-semibold">Name</th>
                     <th class="pb-3 px-4 font-semibold">Phone</th>
                     <th class="pb-3 px-4 font-semibold">Email</th>
+                    {% if request.user.profile.business.gst_enabled %}
                     <th class="pb-3 px-4 font-semibold">GSTIN</th>
+                    {% endif %}
+                    <th class="pb-3 px-4 font-semibold text-center">Invoices</th>
+                    <th class="pb-3 px-4 font-semibold text-right">Total Spent</th>
                     <th class="pb-3 px-4 text-right font-semibold">Actions</th>
                 </tr>
             </thead>
             <tbody class="text-sm" id="customerTableBody">
                 {% for customer in customers %}
-                <tr class="border-b border-slate-100 hover:bg-slate-50 transition-colors" id="row-{{ customer.id }}">
+                <tr class="border-b border-slate-100 hover:bg-slate-50 transition-colors customer-row" id="row-{{ customer.id }}"
+                    data-search="{{ customer.name }} {{ customer.phone|default:'' }} {{ customer.email|default:'' }} {{ customer.gstin|default:'' }}"
+                    data-date="{{ customer.last_invoice_date|date:'Y-m-d'|default:'' }}">
                     <td class="py-4 px-4 font-medium text-slate-800">{{ customer.name }}</td>
                     <td class="py-4 px-4 text-slate-600">{{ customer.phone|default:"-" }}</td>
                     <td class="py-4 px-4 text-slate-600">{{ customer.email|default:"-" }}</td>
+                    {% if request.user.profile.business.gst_enabled %}
                     <td class="py-4 px-4 text-slate-500 font-mono text-xs">{{ customer.gstin|default:"-" }}</td>
+                    {% endif %}
+                    <td class="py-4 px-4 text-center">
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700">{{ customer.invoices_count|default:0 }}</span>
+                    </td>
+                    <td class="py-4 px-4 text-right font-semibold text-emerald-600">
+                        ₹{{ customer.total_spent|default:0|floatformat:2 }}
+                    </td>
                     <td class="py-4 px-4 text-right space-x-3">
+                        <button class="text-indigo-600 hover:text-indigo-800 transition-colors inline-flex items-center gap-1 font-semibold text-xs bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-lg" title="View Invoices" onclick="openCustomerInvoicesModal({{ customer.id }})">
+                            <i class="fas fa-eye"></i> View
+                        </button>
                         <button class="text-orange-500 hover:text-orange-600 transition-colors inline-flex items-center" title="Edit" onclick="openEditModal({{ customer.id }})">
                             <i class="fas fa-edit"></i>
                         </button>
@@ -42,11 +81,17 @@
                 </tr>
                 {% empty %}
                 <tr id="noCustomersRow">
-                    <td colspan="5" class="py-10 text-center text-slate-500">
+                    <td colspan="7" class="py-10 text-center text-slate-500">
                         No customers found. Customers can be added manually or automatically during billing.
                     </td>
                 </tr>
                 {% endfor %}
+                <tr id="customersFilterEmptyRow" class="hidden">
+                    <td colspan="7" class="py-10 text-center text-slate-400">
+                        <i class="fas fa-search text-3xl mb-2 opacity-30 block"></i>
+                        No customers match your search or date filter.
+                    </td>
+                </tr>
             </tbody>
         </table>
     </div>
@@ -55,7 +100,7 @@
 
 <!-- Add / Edit Customer Modal -->
 <div id="customerModal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-black/30 backdrop-blur-sm p-4">
-    <div class="glass-panel w-full max-w-md p-6 rounded-2xl animate-slide-up relative shadow-2xl border border-white/40 bg-white/90">
+    <div class="glass-panel w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-6 rounded-2xl animate-slide-up relative shadow-2xl border border-white/40 bg-white/90">
         <button onclick="closeCustomerModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 transition-colors">
             <i class="fas fa-times text-xl"></i>
         </button>
@@ -83,6 +128,7 @@
                                class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pl-10 pr-4 text-sm text-slate-900 focus:outline-none focus:border-orange-400 transition-colors">
                     </div>
                 </div>
+                {% if request.user.profile.business.gst_enabled %}
                 <div>
                     <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">GSTIN (Tax ID)</label>
                     <div class="relative">
@@ -91,6 +137,9 @@
                                class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pl-10 pr-4 text-sm font-mono uppercase text-slate-900 focus:outline-none focus:border-orange-400 transition-colors">
                     </div>
                 </div>
+                {% else %}
+                <input type="hidden" id="custGstin" value="">
+                {% endif %}
             </div>
 
             <div>
@@ -99,6 +148,26 @@
                     <i class="fas fa-envelope absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400"></i>
                     <input type="email" id="custEmail" placeholder="customer@example.com" 
                            class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pl-10 pr-4 text-sm text-slate-900 focus:outline-none focus:border-blue-400 transition-colors">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Buyer Full Address</label>
+                <div class="space-y-2 bg-slate-50/80 p-3 rounded-xl border border-slate-200/80">
+                    <input type="text" id="custAddrStreet" placeholder="Door No, Floor, Street (e.g. No.57, 1st Floor, Pantheon Road)"
+                           class="w-full bg-white border border-slate-200 rounded-lg py-2 px-3 text-xs text-slate-900 focus:outline-none focus:border-red-400">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="custAddrArea" placeholder="Area / Locality (e.g. Egmore)"
+                               class="w-full bg-white border border-slate-200 rounded-lg py-2 px-3 text-xs text-slate-900 focus:outline-none focus:border-red-400">
+                        <input type="text" id="custAddrCity" placeholder="City (e.g. Chennai)"
+                               class="w-full bg-white border border-slate-200 rounded-lg py-2 px-3 text-xs text-slate-900 focus:outline-none focus:border-red-400">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="custAddrPin" placeholder="Pincode (e.g. 600 008)"
+                               class="w-full bg-white border border-slate-200 rounded-lg py-2 px-3 text-xs text-slate-900 focus:outline-none focus:border-red-400">
+                        <input type="text" id="custAddrState" placeholder="State (e.g. Tamil Nadu)"
+                               class="w-full bg-white border border-slate-200 rounded-lg py-2 px-3 text-xs text-slate-900 focus:outline-none focus:border-red-400">
+                    </div>
                 </div>
             </div>
 
@@ -129,6 +198,55 @@
             <button id="confirmDeleteBtn" onclick="executeCustomerDelete()" class="flex-1 bg-gradient-to-r from-red-500 to-red-600 hover:opacity-90 text-white font-bold py-2.5 px-4 rounded-xl transition-opacity shadow-md shadow-red-500/20 text-xs uppercase tracking-wider">
                 Delete
             </button>
+        </div>
+    </div>
+</div>
+
+<!-- Customer Invoices History Modal -->
+<div id="customerInvoicesModal" class="fixed inset-0 z-[110] hidden items-center justify-center bg-black/40 backdrop-blur-sm p-4" onclick="if(event.target === this) closeCustomerInvoicesModal()">
+    <div class="glass-panel w-full max-w-3xl p-6 rounded-2xl animate-slide-up relative shadow-2xl border border-slate-200 bg-white max-h-[85vh] flex flex-col">
+        <button onclick="closeCustomerInvoicesModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 transition-colors">
+            <i class="fas fa-times text-xl"></i>
+        </button>
+
+        <div class="mb-4 pr-8">
+            <h3 class="text-xl font-bold text-slate-800" id="custInvModalTitle">Customer Invoices</h3>
+            <p class="text-xs text-slate-500 mt-1" id="custInvModalMeta"></p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4 text-xs">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <span class="text-slate-400 font-bold uppercase block text-[10px]">Phone</span>
+                <span id="custInvPhone" class="font-semibold text-slate-700">—</span>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <span class="text-slate-400 font-bold uppercase block text-[10px]">Email</span>
+                <span id="custInvEmail" class="font-semibold text-slate-700 truncate block">—</span>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <span class="text-slate-400 font-bold uppercase block text-[10px]">Total Invoices</span>
+                <span id="custInvCount" class="font-bold text-indigo-600">0</span>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <span class="text-slate-400 font-bold uppercase block text-[10px]">Total Spent</span>
+                <span id="custInvSpent" class="font-bold text-emerald-600">₹0.00</span>
+            </div>
+        </div>
+
+        <div class="overflow-y-auto flex-1 border border-slate-100 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-slate-50 text-slate-500 uppercase font-bold sticky top-0">
+                    <tr>
+                        <th class="py-3 px-4">Invoice #</th>
+                        <th class="py-3 px-4">Date</th>
+                        <th class="py-3 px-4">Items</th>
+                        <th class="py-3 px-4">Mode</th>
+                        <th class="py-3 px-4 text-right">Total</th>
+                        <th class="py-3 px-4 text-right">Receipt</th>
+                    </tr>
+                </thead>
+                <tbody id="custInvTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
         </div>
     </div>
 </div>
@@ -170,6 +288,7 @@
             document.getElementById('custName').value = data.name;
             document.getElementById('custPhone').value = data.phone;
             document.getElementById('custEmail').value = data.email;
+            fillCustomerAddressFields(data.address || '');
             document.getElementById('custGstin').value = data.gstin;
             
             openCustomerModal();
@@ -188,6 +307,7 @@
         formData.append('name', document.getElementById('custName').value);
         formData.append('phone', document.getElementById('custPhone').value);
         formData.append('email', document.getElementById('custEmail').value);
+        formData.append('address', composeCustomerAddress());
         formData.append('gstin', document.getElementById('custGstin').value);
 
         const submitBtn = document.getElementById('submitBtn');
@@ -290,6 +410,144 @@
             btn.disabled = false;
             btn.innerText = 'Delete';
         });
+    }
+
+    function openCustomerInvoicesModal(customerId) {
+        const modal = document.getElementById('customerInvoicesModal');
+        const tbody = document.getElementById('custInvTableBody');
+        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">Loading invoices...</td></tr>';
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        fetch(`/billing/customers/${customerId}/invoices/`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.status !== 'success') {
+                    tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-rose-500">Failed to load invoices.</td></tr>';
+                    return;
+                }
+                const c = data.customer;
+                document.getElementById('custInvModalTitle').textContent = `${c.name} — Invoices`;
+                document.getElementById('custInvModalMeta').textContent = {% if request.user.profile.business.gst_enabled %}`GSTIN: ${c.gstin}`{% else %}'Customer Invoices'{% endif %};
+                document.getElementById('custInvPhone').textContent = c.phone;
+                document.getElementById('custInvEmail').textContent = c.email;
+                document.getElementById('custInvCount').textContent = c.invoices_count;
+                document.getElementById('custInvSpent').textContent = `₹${c.total_spent}`;
+
+                if (!data.invoices.length) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">No invoices found for this customer.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = data.invoices.map(inv => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 font-mono font-bold text-slate-800">#INV-${inv.id}</td>
+                        <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${inv.date}</td>
+                        <td class="py-3 px-4 text-slate-600 max-w-[220px] truncate" title="${inv.items_summary}">${inv.items_summary}</td>
+                        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">${inv.payment_method}</span></td>
+                        <td class="py-3 px-4 text-right font-bold text-emerald-600">₹${inv.total_amount}</td>
+                        <td class="py-3 px-4 text-right">
+                            <a href="${inv.invoice_url}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-bold">
+                                <i class="fas fa-file-invoice"></i> Open
+                            </a>
+                        </td>
+                    </tr>
+                `).join('');
+            })
+            .catch(() => {
+                tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-rose-500">Network error loading invoices.</td></tr>';
+            });
+    }
+
+    function closeCustomerInvoicesModal() {
+        const modal = document.getElementById('customerInvoicesModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+
+    function composeCustomerAddress() {
+        const street = (document.getElementById('custAddrStreet')?.value || '').trim().replace(/,\s*$/, '');
+        const area = (document.getElementById('custAddrArea')?.value || '').trim().replace(/,\s*$/, '');
+        const city = (document.getElementById('custAddrCity')?.value || '').trim().replace(/,\s*$/, '');
+        const pin = (document.getElementById('custAddrPin')?.value || '').trim();
+        const state = (document.getElementById('custAddrState')?.value || '').trim().replace(/\.$/, '');
+
+        const line1 = street ? `${street},` : '';
+        let cityPin = city;
+        if (pin) cityPin = cityPin ? `${cityPin} - ${pin}` : pin;
+        const line2Parts = [area, cityPin, state].filter(Boolean);
+        const line2 = line2Parts.length ? `${line2Parts.join(', ')}.` : '';
+        return [line1, line2].filter(Boolean).join('\n');
+    }
+
+    function fillCustomerAddressFields(rawAddr) {
+        ['custAddrStreet', 'custAddrArea', 'custAddrCity', 'custAddrPin', 'custAddrState'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        if (!rawAddr) return;
+        const lines = rawAddr.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        if (lines.length >= 2) {
+            document.getElementById('custAddrStreet').value = lines[0].replace(/,\s*$/, '');
+            const line2 = lines[1].replace(/\.$/, '');
+            const parts = line2.split(',').map(s => s.trim()).filter(Boolean);
+            if (parts.length >= 1) document.getElementById('custAddrArea').value = parts[0];
+            if (parts.length >= 2) {
+                const cp = parts[1].split(/\s*[-–]\s*/);
+                document.getElementById('custAddrCity').value = (cp[0] || '').trim();
+                if (cp[1]) document.getElementById('custAddrPin').value = cp[1].trim();
+            }
+            if (parts.length >= 3) document.getElementById('custAddrState').value = parts.slice(2).join(', ');
+        } else {
+            document.getElementById('custAddrStreet').value = rawAddr;
+        }
+    }
+
+    function filterCustomers() {
+        const query = (document.getElementById('customerSearch')?.value || '').toLowerCase().trim();
+        const startDate = document.getElementById('custStartDate')?.value || '';
+        const endDate = document.getElementById('custEndDate')?.value || '';
+        const rows = document.querySelectorAll('.customer-row');
+        let visibleCount = 0;
+
+        rows.forEach(row => {
+            const searchStr = (row.dataset.search || '').toLowerCase();
+            const rowDate = row.dataset.date || '';
+
+            const matchesSearch = !query || searchStr.includes(query);
+            let matchesDate = true;
+            if (startDate || endDate) {
+                if (!rowDate) {
+                    matchesDate = false;
+                } else {
+                    if (startDate && rowDate < startDate) matchesDate = false;
+                    if (endDate && rowDate > endDate) matchesDate = false;
+                }
+            }
+
+            if (matchesSearch && matchesDate) {
+                row.style.display = '';
+                visibleCount++;
+            } else {
+                row.style.display = 'none';
+            }
+        });
+
+        const emptyRow = document.getElementById('customersFilterEmptyRow');
+        if (emptyRow) {
+            if (rows.length > 0 && visibleCount === 0) {
+                emptyRow.classList.remove('hidden');
+            } else {
+                emptyRow.classList.add('hidden');
+            }
+        }
+    }
+
+    function clearCustomerFilters() {
+        document.getElementById('customerSearch').value = '';
+        document.getElementById('custStartDate').value = '';
+        document.getElementById('custEndDate').value = '';
+        filterCustomers();
     }
 </script>
 {% endblock %}

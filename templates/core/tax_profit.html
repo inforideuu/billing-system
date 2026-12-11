@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
+{% load currency_filters %}
 
 {% block title %}Tax & Profit Summary | Retail Billing{% endblock %}
 {% block page_title %}Tax & Profit Reporter{% endblock %}
@@ -8,11 +9,11 @@
 <div class="space-y-6 animate-slide-up">
     
     <!-- Top Level Fiscal Aggregates -->
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <!-- Turnover -->
-        <div class="glass-panel p-5 rounded-2xl relative overflow-hidden">
+        <div class="glass-panel p-5 rounded-2xl relative overflow-hidden min-w-0">
             <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Gross Revenue</span>
-            <h3 class="text-xl font-black text-slate-800 mt-1">₹{{ overall_sales }}</h3>
+            <h3 class="text-xl font-black text-slate-800 mt-1 pr-11 tabular-nums truncate" title="{{ overall_sales|inr_exact }}">{{ overall_sales|inr_compact }}</h3>
             <div class="w-9 h-9 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center text-sm absolute top-5 right-5 shadow-sm">
                 <i class="fas fa-chart-line"></i>
             </div>
@@ -20,29 +21,41 @@
         </div>
 
         <!-- Procurement Expense -->
-        <div class="glass-panel p-5 rounded-2xl relative overflow-hidden">
+        <div class="glass-panel p-5 rounded-2xl relative overflow-hidden min-w-0">
             <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Operating Cost</span>
-            <h3 class="text-xl font-black text-slate-800 mt-1">₹{{ overall_purchases }}</h3>
+            <h3 class="text-xl font-black text-slate-800 mt-1 pr-11 tabular-nums truncate" title="{{ overall_purchases|inr_exact }}">{{ overall_purchases|inr_compact }}</h3>
             <div class="w-9 h-9 bg-orange-50 text-orange-600 rounded-lg flex items-center justify-center text-sm absolute top-5 right-5 shadow-sm">
                 <i class="fas fa-receipt"></i>
             </div>
             <div class="text-[10px] text-slate-400 font-semibold mt-2 uppercase">Total Procurement</div>
         </div>
 
-        <!-- Tax Liability -->
-        <div class="glass-panel p-5 rounded-2xl relative overflow-hidden">
-            <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">GST Collected</span>
-            <h3 class="text-xl font-black text-rose-600 mt-1">₹{{ overall_tax }}</h3>
+        {% if request.user.profile.business.gst_enabled %}
+        <!-- Tax Liability & ITC -->
+        <div class="glass-panel p-5 rounded-2xl relative overflow-hidden min-w-0">
+            <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Net GST Payable</span>
+            <h3 class="text-xl font-black {% if overall_net_tax >= 0 %}text-rose-600{% else %}text-emerald-600{% endif %} mt-1 pr-11 tabular-nums truncate" title="{{ overall_net_tax|inr_exact }}">{{ overall_net_tax|inr_compact }}</h3>
             <div class="w-9 h-9 bg-rose-50 text-rose-600 rounded-lg flex items-center justify-center text-sm absolute top-5 right-5 shadow-sm">
                 <i class="fas fa-landmark"></i>
             </div>
-            <div class="text-[10px] text-slate-400 font-semibold mt-2 uppercase">Outward Liability</div>
+            <div class="text-[10px] text-slate-400 font-semibold mt-2 uppercase truncate" title="Outward: ₹{{ overall_tax }} | Purchase ITC: ₹{{ overall_purchase_tax }}">Out: ₹{{ overall_tax }} • ITC: ₹{{ overall_purchase_tax }}</div>
+        </div>
+        {% endif %}
+
+        <!-- Gross Profit (FIFO) -->
+        <div class="glass-panel p-5 rounded-2xl relative overflow-hidden border-l-4 border-l-emerald-500 min-w-0">
+            <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Gross Profit (FIFO)</span>
+            <h3 class="text-xl font-black text-emerald-600 mt-1 pr-11 tabular-nums truncate" title="{{ overall_gross_profit|inr_exact }}">{{ overall_gross_profit|inr_compact }}</h3>
+            <div class="w-9 h-9 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center text-sm absolute top-5 right-5 shadow-sm">
+                <i class="fas fa-layer-group"></i>
+            </div>
+            <div class="text-[10px] text-slate-400 font-semibold mt-2 uppercase truncate" title="FIFO COGS: {{ overall_cogs|inr_exact }}">FIFO COGS: {{ overall_cogs|inr_compact }}</div>
         </div>
 
         <!-- Net Profit -->
-        <div class="glass-panel p-5 rounded-2xl relative overflow-hidden border-l-4 border-l-indigo-600">
+        <div class="glass-panel p-5 rounded-2xl relative overflow-hidden border-l-4 border-l-indigo-600 min-w-0">
             <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Net Profit Margin</span>
-            <h3 class="text-xl font-black text-indigo-600 mt-1">₹{{ overall_profit }}</h3>
+            <h3 class="text-xl font-black text-indigo-600 mt-1 pr-11 tabular-nums truncate" title="{{ overall_profit|inr_exact }}">{{ overall_profit|inr_compact }}</h3>
             <div class="w-9 h-9 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center text-sm absolute top-5 right-5 shadow-sm">
                 <i class="fas fa-piggy-bank"></i>
             </div>
@@ -78,14 +91,20 @@
             </button>
         </div>
 
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto overflow-y-auto max-h-[420px] table-scroll">
             <table class="w-full text-left border-collapse min-w-[800px]">
                 <thead>
                     <tr class="text-slate-500 text-[10px] uppercase bg-slate-50 font-bold border-b border-slate-200">
                         <th class="py-3.5 px-6">Fiscal Month</th>
                         <th class="py-3.5 px-6">Gross Sales (Turnover)</th>
-                        <th class="py-3.5 px-6">Outward Tax (GST)</th>
+                        {% if request.user.profile.business.gst_enabled %}
+                        <th class="py-3.5 px-6">Outward GST</th>
+                        <th class="py-3.5 px-6">Purchase GST (ITC)</th>
+                        <th class="py-3.5 px-6">Net GST Payable</th>
+                        {% endif %}
                         <th class="py-3.5 px-6">Operating Expenses</th>
+                        <th class="py-3.5 px-6">FIFO COGS</th>
+                        <th class="py-3.5 px-6">Gross Profit (FIFO)</th>
                         <th class="py-3.5 px-6">Retained Net Profit</th>
                         <th class="py-3.5 px-6 text-center">Profit Margin %</th>
                     </tr>
@@ -95,8 +114,14 @@
                     <tr class="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
                         <td class="py-4 px-6 font-bold text-slate-800">{{ row.period|date:"F Y" }}</td>
                         <td class="py-4 px-6 font-bold text-slate-700 font-mono text-xs">₹{{ row.sales }}</td>
+                        {% if request.user.profile.business.gst_enabled %}
                         <td class="py-4 px-6 text-rose-600 font-medium font-mono text-xs">₹{{ row.tax }}</td>
+                        <td class="py-4 px-6 text-emerald-600 font-medium font-mono text-xs">-₹{{ row.purchase_tax }}</td>
+                        <td class="py-4 px-6 font-bold font-mono text-xs {% if row.net_tax >= 0 %}text-indigo-700{% else %}text-emerald-600{% endif %}">₹{{ row.net_tax }}</td>
+                        {% endif %}
                         <td class="py-4 px-6 text-slate-600 font-medium font-mono text-xs">₹{{ row.purchases }}</td>
+                        <td class="py-4 px-6 text-slate-700 font-medium font-mono text-xs">₹{{ row.cogs }}</td>
+                        <td class="py-4 px-6 font-black {% if row.gross_profit >= 0 %}text-emerald-600{% else %}text-rose-600{% endif %}">₹{{ row.gross_profit }}</td>
                         <td class="py-4 px-6 font-black {% if row.profit >= 0 %}text-emerald-600{% else %}text-rose-600{% endif %}">₹{{ row.profit }}</td>
                         <td class="py-4 px-6 text-center">
                             <span class="px-2.5 py-1 rounded-full font-bold text-[10px] uppercase tracking-wider
@@ -108,7 +133,7 @@
                         </td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="6" class="py-12 text-center text-slate-400 italic">No multi-stream financial data discovery logged yet.</td></tr>
+                    <tr><td colspan="10" class="py-12 text-center text-slate-400 italic">No multi-stream financial data discovery logged yet.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -141,7 +166,9 @@
                         backgroundColor: '#6366f1',
                         borderRadius: 6,
                         borderSkipped: false,
-                        barThickness: 25,
+                        maxBarThickness: 28,
+                        categoryPercentage: 0.42,
+                        barPercentage: 0.88,
                     },
                     {
                         label: 'Procurement Expense',
@@ -149,7 +176,9 @@
                         backgroundColor: '#fb7185',
                         borderRadius: 6,
                         borderSkipped: false,
-                        barThickness: 25,
+                        maxBarThickness: 28,
+                        categoryPercentage: 0.42,
+                        barPercentage: 0.88,
                     }
                 ]
             },

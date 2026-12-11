@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load currency_filters %}
 
 {% block title %}Super Admin Dashboard{% endblock %}
 {% block page_title %}Super Admin Command Center{% endblock %}
@@ -22,12 +23,6 @@
             </p>
         </div>
         <div class="flex gap-3">
-            <a href="{% url 'super_admin_demo_requests' %}" class="px-5 py-3 bg-white border border-slate-200 text-slate-700 rounded-xl font-bold flex items-center gap-2 hover:bg-slate-50 transition-all text-sm">
-                <i class="fas fa-magic text-indigo-500"></i> Demo Requests
-            </a>
-            <a href="{% url 'super_admin_plans' %}" class="px-5 py-3 bg-white border border-slate-200 text-slate-700 rounded-xl font-bold flex items-center gap-2 hover:bg-slate-50 transition-all text-sm">
-                <i class="fas fa-gem text-indigo-500"></i> Manage Plans
-            </a>
             <button onclick="toggleModal('addBusinessModal')" class="px-6 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl shadow-lg shadow-indigo-600/30 font-semibold flex items-center gap-2 hover:scale-105 hover:shadow-indigo-600/40 transition-all">
                 <i class="fas fa-plus"></i> Add New Business
             </button>
@@ -37,23 +32,28 @@
 
 <!-- Notifications Banner -->
 {% if recent_notifications %}
-<div class="mb-8 animate-slide-up">
+<div id="saNotifBannerContainer" class="mb-8 animate-slide-up">
     {% for notif in recent_notifications %}
-    <div class="flex items-center justify-between p-4 mb-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 shadow-sm">
-        <div class="flex items-center gap-3">
-            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+    <div data-notif-key="sa_notif_{{ notif.id }}_{{ notif.updated_at|date:'U' }}" class="sa-notif-banner flex items-center justify-between gap-3 p-4 mb-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 shadow-sm">
+        <div class="flex items-center gap-3 min-w-0">
+            <span class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
                 <i class="fas fa-bell"></i>
             </span>
-            <div>
+            <div class="min-w-0">
                 <p class="text-sm font-bold">New Payment Received!</p>
                 <p class="text-xs font-medium text-emerald-700">
-                    Business <span class="font-extrabold">{{ notif.business.name }}</span> successfully purchased plan <span class="font-extrabold">{{ notif.plan.name }}</span> for <span class="font-extrabold">{{ notif.duration_months }} months</span>. Paid amount: <span class="font-extrabold">₹{{ notif.amount }}</span>.
+                    Business <span class="font-extrabold">{{ notif.business.name|default:notif.business_name_snapshot|default:"Deleted Business" }}</span> successfully purchased plan <span class="font-extrabold">{{ notif.plan.name }}</span> for <span class="font-extrabold">{{ notif.duration_months }} months</span>. Paid amount: <span class="font-extrabold">{{ notif.amount|inr_exact }}</span>.
                 </p>
             </div>
         </div>
-        <span class="text-[10px] font-black text-emerald-500 uppercase tracking-wider bg-white/50 px-2 py-1 rounded-lg">
-            {{ notif.updated_at|timesince }} ago
-        </span>
+        <div class="flex items-center gap-2 flex-shrink-0">
+            <span class="text-[10px] font-black text-emerald-500 uppercase tracking-wider bg-white/50 px-2 py-1 rounded-lg">
+                {{ notif.updated_at|timesince }} ago
+            </span>
+            <button type="button" onclick="dismissSaNotifBanner(this)" class="w-7 h-7 rounded-full bg-white/70 hover:bg-white text-emerald-700 hover:text-rose-600 flex items-center justify-center transition-colors" title="Close notification" aria-label="Close notification">
+                <i class="fas fa-times text-xs"></i>
+            </button>
+        </div>
     </div>
     {% endfor %}
 </div>
@@ -84,23 +84,25 @@
     </div>
 
     <!-- Overall Network Revenue Card -->
-    <div class="glass-card p-6 rounded-2xl animate-slide-up delay-200 flex justify-between items-start">
-        <div>
+    <div class="glass-card p-6 rounded-2xl animate-slide-up delay-200 flex justify-between items-start gap-3">
+        <div class="min-w-0 flex-1">
             <p class="text-slate-600 text-sm font-medium mb-1">System Total Billing</p>
-            <h3 class="text-3xl font-bold text-slate-800">₹{{ total_revenue }}</h3>
+            <h3 class="text-2xl xl:text-3xl font-bold text-slate-800 tabular-nums truncate" title="{{ total_revenue|inr_exact }}">{{ total_revenue|inr_compact }}</h3>
+            <p class="text-[11px] text-slate-400 font-medium mt-1 truncate">{{ total_revenue|inr_exact }}</p>
         </div>
-        <div class="w-12 h-12 rounded-full bg-purple-500/20 flex items-center justify-center text-purple-600">
+        <div class="w-12 h-12 flex-shrink-0 rounded-full bg-purple-500/20 flex items-center justify-center text-purple-600">
             <i class="fas fa-coins text-xl"></i>
         </div>
     </div>
 
     <!-- Subscription Earnings Card -->
-    <div class="glass-card p-6 rounded-2xl animate-slide-up delay-300 flex justify-between items-start">
-        <div>
+    <div class="glass-card p-6 rounded-2xl animate-slide-up delay-300 flex justify-between items-start gap-3">
+        <div class="min-w-0 flex-1">
             <p class="text-slate-600 text-sm font-medium mb-1">Subscription Revenue</p>
-            <h3 class="text-3xl font-bold text-slate-800">₹{{ subscription_revenue }}</h3>
+            <h3 class="text-2xl xl:text-3xl font-bold text-slate-800 tabular-nums truncate" title="{{ subscription_revenue|inr_exact }}">{{ subscription_revenue|inr_compact }}</h3>
+            <p class="text-[11px] text-slate-400 font-medium mt-1 truncate">{{ subscription_revenue|inr_exact }}</p>
         </div>
-        <div class="w-12 h-12 rounded-full bg-indigo-500/20 flex items-center justify-center text-indigo-600">
+        <div class="w-12 h-12 flex-shrink-0 rounded-full bg-indigo-500/20 flex items-center justify-center text-indigo-600">
             <i class="fas fa-wallet text-xl"></i>
         </div>
     </div>
@@ -108,13 +110,21 @@
 
 <!-- Businesses Interactive Table -->
 <div class="glass-card rounded-2xl border border-white/50 animate-slide-up delay-300 shadow-lg overflow-hidden">
-    <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
+    <div class="px-6 py-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
         <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
             <i class="fas fa-table text-indigo-500"></i> Business Register
         </h3>
+        <div class="relative w-full sm:w-72">
+            <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="text" id="businessRegisterSearch" placeholder="Search business, owner, GSTIN, plan..."
+                class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:border-indigo-500 focus:bg-white transition-colors">
+            <button type="button" id="businessRegisterClear" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs">
+                <i class="fas fa-times-circle"></i>
+            </button>
+        </div>
     </div>
     
-    <div class="overflow-x-auto w-full">
+    <div class="overflow-x-auto overflow-y-auto max-h-[420px] table-scroll w-full">
         <table class="w-full text-left border-collapse">
             <thead>
                 <tr class="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wider">
@@ -126,14 +136,14 @@
                     <th class="py-3.5 px-6 text-center">Actions</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100 text-sm">
+            <tbody id="businessRegisterBody" class="divide-y divide-slate-100 text-sm">
                 {% for biz in businesses %}
-                <tr class="hover:bg-indigo-50/20 transition-colors group">
+                <tr class="searchable-row hover:bg-indigo-50/20 transition-colors group">
                     <td class="py-4 px-6">
                         <div class="flex items-center gap-3">
-                            {% if biz.logo %}
-                            <div class="w-10 h-10 rounded-xl overflow-hidden flex items-center justify-center shadow-sm border border-slate-200 bg-white">
-                                <img src="{{ biz.logo.url }}" alt="{{ biz.name }}" class="w-full h-full object-contain p-1">
+                            {% if biz.logo_src %}
+                            <div class="biz-logo-box w-10 h-10 rounded-xl overflow-hidden flex items-center justify-center shadow-sm border border-slate-200 bg-white">
+                                <img src="{{ biz.logo_src }}" alt="{{ biz.name }}" class="biz-logo-img w-full h-full object-contain p-1">
                             </div>
                             {% else %}
                             <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-500 text-white font-bold flex items-center justify-center text-lg shadow-sm">
@@ -141,7 +151,14 @@
                             </div>
                             {% endif %}
                             <div>
-                                <h4 class="font-bold text-slate-800 leading-tight">{{ biz.name }}</h4>
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <h4 class="font-bold text-slate-800 leading-tight">{{ biz.name }}</h4>
+                                    {% if biz.sub_branches.count %}
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700 uppercase tracking-wider">
+                                        Head Branch ({{ biz.sub_branches.count }} Sub-Branch{{ biz.sub_branches.count|pluralize:"es" }})
+                                    </span>
+                                    {% endif %}
+                                </div>
                                 <span class="text-xs text-slate-400">GSTIN: {{ biz.gstin|default:"N/A" }}</span>
                             </div>
                         </div>
@@ -154,7 +171,12 @@
                     </td>
                     <td class="py-4 px-6">
                         <div class="flex flex-col">
-                            <span class="font-extrabold text-indigo-600 text-xs uppercase">{{ biz.subscription_plan.name|default:"No Plan" }}</span>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="font-extrabold text-indigo-600 text-xs uppercase">{{ biz.subscription_plan.name|default:"No Plan" }}</span>
+                                {% if biz.is_on_trial %}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 uppercase tracking-wider">Free Trial</span>
+                                {% endif %}
+                            </div>
                             <span class="text-xs text-slate-500 mt-0.5">
                                 {% if biz.subscription_end_date %}
                                 Expires: {{ biz.subscription_end_date|date:"Y-m-d" }}
@@ -192,13 +214,13 @@
                                 <i class="fas fa-power-off"></i> {% if biz.is_subscription_active %}Block{% else %}Unblock{% endif %}
                             </a>
                             <button data-id="{{ biz.id }}"
-                                    data-name="{{ biz.name|escapejs }}"
-                                    data-owner="{{ biz.owner_name|escapejs }}"
-                                    data-gstin="{{ biz.gstin|default:""|escapejs }}"
-                                    data-phone="{{ biz.phone|default:""|escapejs }}"
-                                    data-email="{{ biz.email|default:""|escapejs }}"
-                                    data-address="{{ biz.address|default:""|escapejs }}"
-                                    data-logo="{% if biz.logo %}{{ biz.logo.url|escapejs }}{% endif %}"
+                                    data-name="{{ biz.name }}"
+                                    data-owner="{{ biz.owner_name|default:'' }}"
+                                    data-gstin="{{ biz.gstin|default:'' }}"
+                                    data-phone="{{ biz.phone|default:'' }}"
+                                    data-email="{{ biz.email|default:'' }}"
+                                    data-address="{{ biz.address|default:'' }}"
+                                    data-logo="{% if biz.logo %}{{ biz.logo.url }}{% endif %}"
                                     onclick="openEditModalFromButton(this)"
                                     class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-semibold text-xs bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors" title="Edit Business">
                                 <i class="fas fa-edit"></i> Edit
@@ -224,19 +246,167 @@
     </div>
 </div>
 
-<!-- Recent Subscription Payments -->
+<!-- Separate Sub-Branches Registry -->
 <div class="glass-card rounded-2xl border border-white/50 animate-slide-up delay-300 shadow-lg overflow-hidden mt-8 mb-8">
-    <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
-        <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
-            <i class="fas fa-history text-indigo-500"></i> Subscription Payments History
-        </h3>
+    <div class="px-6 py-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+                <i class="fas fa-code-branch text-sky-500"></i> Sub-Branches Registry
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">All sub-branches created by Head Branch Admins, clearly linked to their parent Head Branch.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+            <div class="relative flex-1 sm:w-72">
+                <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                <input type="text" id="subBranchesSearch" placeholder="Search sub-branch, head branch, GSTIN..."
+                    class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:border-sky-500 focus:bg-white transition-colors">
+                <button type="button" id="subBranchesClear" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs">
+                    <i class="fas fa-times-circle"></i>
+                </button>
+            </div>
+            <span class="px-3 py-1.5 rounded-full text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200 whitespace-nowrap">
+                {{ total_sub_branches }} Sub-Branch{{ total_sub_branches|pluralize:"es" }}
+            </span>
+        </div>
     </div>
-    
-    <div class="overflow-x-auto w-full">
+
+    <div class="overflow-x-auto overflow-y-auto max-h-[420px] table-scroll w-full">
         <table class="w-full text-left border-collapse">
             <thead>
                 <tr class="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wider">
-                    <th class="py-3.5 px-6">Date</th>
+                    <th class="py-3.5 px-6">Sub-Branch Details</th>
+                    <th class="py-3.5 px-6">Connected Head Branch</th>
+                    <th class="py-3.5 px-6">Inherited Plan / Expiry</th>
+                    <th class="py-3.5 px-6">Status</th>
+                    <th class="py-3.5 px-6 text-right">Volume / Rev</th>
+                    <th class="py-3.5 px-6 text-center">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="subBranchesBody" class="divide-y divide-slate-100 text-sm">
+                {% for sub in sub_branches %}
+                <tr class="searchable-row hover:bg-sky-50/30 transition-colors group">
+                    <td class="py-4 px-6">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-cyan-600 text-white font-bold flex items-center justify-center text-sm shadow-sm shrink-0">
+                                <i class="fas fa-code-branch"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-slate-800 leading-tight">{{ sub.name }}</h4>
+                                <span class="text-xs text-slate-400">
+                                    GSTIN: {{ sub.gstin|default:"N/A" }}
+                                    {% if sub.phone %} • {{ sub.phone }}{% endif %}
+                                </span>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="py-4 px-6">
+                        <div class="flex flex-col">
+                            <span class="inline-flex items-center gap-1.5 font-bold text-indigo-700 text-xs">
+                                <i class="fas fa-crown text-[10px] text-indigo-500"></i>
+                                {{ sub.parent_business.name }}
+                            </span>
+                            <span class="text-xs text-slate-500 mt-0.5">
+                                Owner: {{ sub.parent_business.owner_name|default:"Unknown" }}
+                                {% if sub.parent_business.phone %} • {{ sub.parent_business.phone }}{% endif %}
+                            </span>
+                        </div>
+                    </td>
+                    <td class="py-4 px-6">
+                        <div class="flex flex-col">
+                            <span class="font-extrabold text-sky-600 text-xs uppercase">
+                                Inherited: {{ sub.effective_plan.name|default:"No Plan" }}
+                            </span>
+                            <span class="text-xs text-slate-500 mt-0.5">
+                                {% if sub.effective_subscription_end_date %}
+                                Expires: {{ sub.effective_subscription_end_date|date:"Y-m-d" }}
+                                {% else %}
+                                Lifetime / None
+                                {% endif %}
+                            </span>
+                        </div>
+                    </td>
+                    <td class="py-4 px-6">
+                        {% if sub.is_subscription_active %}
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-600">
+                            <span class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span> Active
+                        </span>
+                        {% else %}
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-600">
+                            <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span> Blocked
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td class="py-4 px-6 text-right">
+                        <div class="flex flex-col items-end">
+                            <span class="font-bold text-slate-700">₹{{ sub.total_revenue|default:0|floatformat:2 }}</span>
+                            <span class="text-xs text-slate-400 font-medium">{{ sub.total_invoices }} Invoices</span>
+                        </div>
+                    </td>
+                    <td class="py-4 px-6">
+                        <div class="flex items-center justify-center gap-2">
+                            <a href="{% url 'toggle_subscription' sub.id %}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-semibold text-xs transition-colors
+                                {% if sub.is_subscription_active %}
+                                bg-amber-50 text-amber-600 hover:bg-amber-100
+                                {% else %}
+                                bg-emerald-50 text-emerald-600 hover:bg-emerald-100
+                                {% endif %}" title="Toggle Branch Access">
+                                <i class="fas fa-power-off"></i> {% if sub.is_subscription_active %}Block{% else %}Unblock{% endif %}
+                            </a>
+                            <button data-id="{{ sub.id }}"
+                                    data-name="{{ sub.name }}"
+                                    data-owner="{{ sub.owner_name|default:'' }}"
+                                    data-gstin="{{ sub.gstin|default:'' }}"
+                                    data-phone="{{ sub.phone|default:'' }}"
+                                    data-email="{{ sub.email|default:'' }}"
+                                    data-address="{{ sub.address|default:'' }}"
+                                    data-logo="{% if sub.logo %}{{ sub.logo.url }}{% endif %}"
+                                    onclick="openEditModalFromButton(this)"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-semibold text-xs bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors" title="Edit Sub-Branch">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                            <a href="{% url 'delete_business' sub.id %}"
+                               onclick="return confirm('WARNING: Are you absolutely sure you want to delete sub-branch &quot;{{ sub.name|escapejs }}&quot;? This will permanently erase ALL invoices, products, staff accounts, and transactions linked to this branch!')"
+                               class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-semibold text-xs bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors" title="Delete Sub-Branch">
+                                <i class="fas fa-trash-alt"></i> Delete
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="py-10 text-center text-slate-400">
+                        <i class="fas fa-code-branch text-3xl mb-2 block text-slate-200"></i>
+                        <p>No sub-branches created yet.</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Recent Subscription Payments -->
+<div class="glass-card rounded-2xl border border-white/50 animate-slide-up delay-300 shadow-lg overflow-hidden mt-8 mb-8">
+    <div class="px-6 py-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+            <i class="fas fa-history text-indigo-500"></i> Subscription Payments History
+        </h3>
+        <div class="relative w-full sm:w-72">
+            <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="text" id="paymentsHistorySearch" placeholder="Search business, plan, UTR, status..."
+                class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:border-indigo-500 focus:bg-white transition-colors">
+            <button type="button" id="paymentsHistoryClear" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs">
+                <i class="fas fa-times-circle"></i>
+            </button>
+        </div>
+    </div>
+    
+    <div class="overflow-x-auto overflow-y-auto max-h-[420px] table-scroll w-full">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wider">
+                    <th class="py-3.5 px-6">Paid Date</th>
+                    <th class="py-3.5 px-6">Validity End Date</th>
                     <th class="py-3.5 px-6">Business</th>
                     <th class="py-3.5 px-6">Plan</th>
                     <th class="py-3.5 px-6">Duration</th>
@@ -246,14 +416,29 @@
                     <th class="py-3.5 px-6 text-center">Actions</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100 text-sm">
+            <tbody id="paymentsHistoryBody" class="divide-y divide-slate-100 text-sm">
                 {% for payment in recent_payments %}
-                <tr class="hover:bg-indigo-50/20 transition-colors">
-                    <td class="py-4 px-6 text-slate-600">
-                        {{ payment.created_at|date:"Y-m-d H:i" }}
+                <tr class="searchable-row hover:bg-indigo-50/20 transition-colors">
+                    <td class="py-4 px-6 text-slate-600 whitespace-nowrap">
+                        {% if payment.paid_at %}
+                        {{ payment.paid_at|date:"Y-m-d H:i" }}
+                        {% elif payment.upi_utr_number or payment.status == 'SUCCESS' %}
+                        {{ payment.updated_at|date:"Y-m-d H:i" }}
+                        {% else %}
+                        <span class="text-xs text-slate-400 italic">{{ payment.created_at|date:"Y-m-d H:i" }} (Order)</span>
+                        {% endif %}
+                    </td>
+                    <td class="py-4 px-6 text-slate-600 whitespace-nowrap">
+                        {% if payment.validity_end_date %}
+                        <span class="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">{{ payment.validity_end_date|date:"Y-m-d" }}</span>
+                        {% elif payment.status == 'SUCCESS' and payment.business.subscription_end_date %}
+                        <span class="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">{{ payment.business.subscription_end_date|date:"Y-m-d" }}</span>
+                        {% else %}
+                        <span class="text-xs text-slate-400 italic">Pending</span>
+                        {% endif %}
                     </td>
                     <td class="py-4 px-6 font-bold text-slate-800">
-                        {{ payment.business.name }}
+                        {% if payment.business %}{{ payment.business.name }}{% else %}{{ payment.business_name_snapshot|default:"Deleted Business" }} <span class="text-[10px] text-slate-400 font-normal">(Deleted)</span>{% endif %}
                     </td>
                     <td class="py-4 px-6 text-slate-700">
                         {{ payment.plan.name|default:"N/A" }}
@@ -265,12 +450,18 @@
                         ₹{{ payment.amount }}
                     </td>
                     <td class="py-4 px-6 text-xs text-slate-500">
-                        <div class="flex flex-col">
+                        <div class="flex flex-col items-start">
                             <span>Ref: {{ payment.razorpay_order_id }}</span>
                             {% if payment.upi_utr_number %}
                             <span class="font-bold text-slate-700 bg-indigo-50 px-2 py-0.5 rounded mt-1 select-all">UTR: {{ payment.upi_utr_number }}</span>
                             {% else %}
                             <span class="text-[9px] text-amber-500 font-semibold italic mt-1">No UTR submitted</span>
+                            {% endif %}
+                            {% if payment.screenshot_src %}
+                            <button type="button" data-screenshot="{{ payment.screenshot_src }}" data-ref="{{ payment.razorpay_order_id }}" onclick="openScreenshotModal(this)" class="mt-1.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-[11px] transition-colors">
+                                <i class="fa-regular fa-image"></i>
+                                <span data-translate="View Screenshot">View Screenshot</span>
+                            </button>
                             {% endif %}
                         </div>
                     </td>
@@ -309,7 +500,7 @@
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="8" class="py-12 text-center text-slate-400">
+                    <td colspan="9" class="py-12 text-center text-slate-400">
                         <i class="fas fa-receipt text-4xl mb-3 block text-slate-200"></i>
                         <p>No subscription payment records found.</p>
                     </td>
@@ -356,13 +547,30 @@
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Business Address</label>
-                <textarea name="address" rows="2" placeholder="e.g. 123 Main St, Suite 400" class="w-full border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm"></textarea>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1.5">Business Address</label>
+                <input type="hidden" id="add_address" name="address">
+                <div class="space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <input type="text" id="add_addr_street" oninput="syncBusinessAddress('add')" placeholder="Door No, Floor, Street (e.g. No.57, 1st Floor, Pantheon Road)" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="add_addr_area" oninput="syncBusinessAddress('add')" placeholder="Area / Locality (e.g. Egmore)" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs">
+                        <input type="text" id="add_addr_city" oninput="syncBusinessAddress('add')" placeholder="City (e.g. Chennai)" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="add_addr_pin" oninput="syncBusinessAddress('add')" placeholder="Pincode (e.g. 600 008)" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs">
+                        <input type="text" id="add_addr_state" oninput="syncBusinessAddress('add')" placeholder="State (e.g. Tamil Nadu)" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs">
+                    </div>
+                </div>
             </div>
 
             <div>
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Business Logo</label>
-                <input type="file" name="logo" accept="image/*" class="w-full border border-slate-200 rounded-xl px-3 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm file:mr-4 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 transition-colors cursor-pointer">
+                <input type="file" name="logo" accept="image/*" onchange="previewSelectedLogo(this, 'add_logo_preview')" class="w-full border border-slate-200 rounded-xl px-3 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm file:mr-4 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 transition-colors cursor-pointer">
+                <div id="add_logo_preview_wrap" class="hidden mt-2 items-center gap-3">
+                    <div class="biz-logo-box w-12 h-12 rounded-xl border border-slate-200 bg-white overflow-hidden flex items-center justify-center p-1">
+                        <img id="add_logo_preview" src="" alt="Selected Logo Preview" class="biz-logo-img w-full h-full object-contain">
+                    </div>
+                    <span class="text-xs text-slate-500 font-medium">Logo ready to upload</span>
+                </div>
             </div>
 
             <hr class="border-slate-100 my-2">
@@ -376,7 +584,13 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-500 mb-1">Password</label>
-                        <input type="password" name="password" required class="w-full border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm bg-white">
+                        <div class="relative">
+                            <input type="password" id="saAdminPassword" name="password" required class="w-full border border-slate-200 rounded-xl px-3 pr-10 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm bg-white">
+                            <button type="button" onclick="togglePasswordVisibility('saAdminPassword', this)" aria-label="Toggle password visibility"
+                                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none transition-colors p-1">
+                                <i class="fas fa-eye text-xs"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
                 <div>
@@ -429,8 +643,19 @@
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Business Address</label>
-                <textarea id="edit_address" name="address" rows="2" placeholder="e.g. 123 Main St, Suite 400" class="w-full border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm"></textarea>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1.5">Business Address</label>
+                <input type="hidden" id="edit_address" name="address">
+                <div class="space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <input type="text" id="edit_addr_street" oninput="syncBusinessAddress('edit')" placeholder="Door No, Floor, Street (e.g. No.57, 1st Floor, Pantheon Road)" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="edit_addr_area" oninput="syncBusinessAddress('edit')" placeholder="Area / Locality (e.g. Egmore)" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs">
+                        <input type="text" id="edit_addr_city" oninput="syncBusinessAddress('edit')" placeholder="City (e.g. Chennai)" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="edit_addr_pin" oninput="syncBusinessAddress('edit')" placeholder="Pincode (e.g. 600 008)" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs">
+                        <input type="text" id="edit_addr_state" oninput="syncBusinessAddress('edit')" placeholder="State (e.g. Tamil Nadu)" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs">
+                    </div>
+                </div>
             </div>
 
             <div class="grid grid-cols-2 gap-4 items-end">
@@ -483,6 +708,67 @@ function openEditModalFromButton(btn) {
     openEditModal(id, name, owner, gstin, phone, email, address, logoUrl);
 }
 
+function previewSelectedLogo(input, imgId) {
+    const file = input.files && input.files[0];
+    const img = document.getElementById(imgId);
+    const wrap = document.getElementById(imgId + '_wrap');
+    if (!file || !img) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        img.src = e.target.result;
+        if (wrap) {
+            wrap.classList.remove('hidden');
+            wrap.classList.add('flex');
+        }
+        img.onload = function() {
+            if (typeof adaptLogoContrast === 'function') adaptLogoContrast(img);
+        };
+    };
+    reader.readAsDataURL(file);
+}
+
+function syncBusinessAddress(prefix) {
+    const street = (document.getElementById(`${prefix}_addr_street`)?.value || '').trim().replace(/,\s*$/, '');
+    const area = (document.getElementById(`${prefix}_addr_area`)?.value || '').trim().replace(/,\s*$/, '');
+    const city = (document.getElementById(`${prefix}_addr_city`)?.value || '').trim().replace(/,\s*$/, '');
+    const pin = (document.getElementById(`${prefix}_addr_pin`)?.value || '').trim();
+    const state = (document.getElementById(`${prefix}_addr_state`)?.value || '').trim().replace(/\.$/, '');
+
+    const line1 = street ? `${street},` : '';
+    let cityPin = city;
+    if (pin) cityPin = cityPin ? `${cityPin} - ${pin}` : pin;
+    const line2Parts = [area, cityPin, state].filter(Boolean);
+    const line2 = line2Parts.length ? `${line2Parts.join(', ')}.` : '';
+    const hidden = document.getElementById(`${prefix}_address`);
+    if (hidden) hidden.value = [line1, line2].filter(Boolean).join('\n');
+}
+
+function fillBusinessAddressFields(prefix, rawAddr) {
+    ['street', 'area', 'city', 'pin', 'state'].forEach(f => {
+        const el = document.getElementById(`${prefix}_addr_${f}`);
+        if (el) el.value = '';
+    });
+    const hidden = document.getElementById(`${prefix}_address`);
+    if (hidden) hidden.value = rawAddr || '';
+    if (!rawAddr) return;
+    rawAddr = rawAddr.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+    const lines = rawAddr.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    if (lines.length >= 2) {
+        document.getElementById(`${prefix}_addr_street`).value = lines[0].replace(/,\s*$/, '');
+        const line2 = lines[1].replace(/\.$/, '');
+        const parts = line2.split(',').map(s => s.trim()).filter(Boolean);
+        if (parts.length >= 1) document.getElementById(`${prefix}_addr_area`).value = parts[0];
+        if (parts.length >= 2) {
+            const cp = parts[1].split(/\s*[-–]\s*/);
+            document.getElementById(`${prefix}_addr_city`).value = (cp[0] || '').trim();
+            if (cp[1]) document.getElementById(`${prefix}_addr_pin`).value = cp[1].trim();
+        }
+        if (parts.length >= 3) document.getElementById(`${prefix}_addr_state`).value = parts.slice(2).join(', ');
+    } else {
+        document.getElementById(`${prefix}_addr_street`).value = rawAddr;
+    }
+}
+
 function openEditModal(id, name, owner, gstin, phone, email, address, logoUrl) {
     const form = document.getElementById('editBusinessForm');
     form.action = `/super-admin/business/edit/${id}/`;
@@ -492,7 +778,7 @@ function openEditModal(id, name, owner, gstin, phone, email, address, logoUrl) {
     document.getElementById('edit_gstin').value = gstin;
     document.getElementById('edit_phone').value = phone;
     document.getElementById('edit_email').value = email;
-    document.getElementById('edit_address').value = address;
+    fillBusinessAddressFields('edit', address);
     
     const preview = document.getElementById('edit_logo_preview');
     const placeholder = document.getElementById('edit_logo_placeholder');
@@ -507,5 +793,122 @@ function openEditModal(id, name, owner, gstin, phone, email, address, logoUrl) {
     
     toggleModal('editBusinessModal');
 }
+
+function openScreenshotModal(btn) {
+    const src = btn.getAttribute('data-screenshot');
+    const ref = btn.getAttribute('data-ref') || '';
+    const img = document.getElementById('screenshotModalImg');
+    const refEl = document.getElementById('screenshotModalRef');
+    const modal = document.getElementById('screenshotPreviewModal');
+    if (!src || !img || !modal) return;
+    img.src = src;
+    if (refEl) refEl.textContent = ref ? `Ref: ${ref}` : '';
+    modal.classList.remove('hidden');
+}
+
+function closeScreenshotModal() {
+    const modal = document.getElementById('screenshotPreviewModal');
+    const img = document.getElementById('screenshotModalImg');
+    if (modal) modal.classList.add('hidden');
+    if (img) img.removeAttribute('src');
+}
+
+function dismissSaNotifBanner(btn) {
+    const banner = btn ? btn.closest('.sa-notif-banner') : null;
+    if (!banner) return;
+    const key = banner.getAttribute('data-notif-key');
+    if (key) {
+        try {
+            const dismissed = JSON.parse(localStorage.getItem('dismissedSaNotifs') || '[]');
+            if (!dismissed.includes(key)) {
+                dismissed.push(key);
+                localStorage.setItem('dismissedSaNotifs', JSON.stringify(dismissed.slice(-50)));
+            }
+        } catch (e) {}
+    }
+    banner.remove();
+    const container = document.getElementById('saNotifBannerContainer');
+    if (container && !container.querySelector('.sa-notif-banner')) {
+        container.remove();
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    try {
+        const dismissed = JSON.parse(localStorage.getItem('dismissedSaNotifs') || '[]');
+        document.querySelectorAll('.sa-notif-banner').forEach(banner => {
+            if (dismissed.includes(banner.getAttribute('data-notif-key'))) {
+                banner.remove();
+            }
+        });
+        const container = document.getElementById('saNotifBannerContainer');
+        if (container && !container.querySelector('.sa-notif-banner')) {
+            container.remove();
+        }
+    } catch (e) {}
+
+    function setupTableSearch(inputId, clearBtnId, tbodyId, colSpan, emptyMsg) {
+        const input = document.getElementById(inputId);
+        const clearBtn = document.getElementById(clearBtnId);
+        const tbody = document.getElementById(tbodyId);
+        if (!input || !tbody) return;
+
+        let noMatchRow = null;
+        function filterRows() {
+            const q = input.value.trim().toLowerCase();
+            if (clearBtn) clearBtn.classList.toggle('hidden', q.length === 0);
+
+            const rows = tbody.querySelectorAll('tr.searchable-row');
+            let visibleCount = 0;
+            rows.forEach(row => {
+                const match = !q || row.textContent.toLowerCase().includes(q);
+                row.classList.toggle('hidden', !match);
+                if (match) visibleCount++;
+            });
+
+            if (rows.length > 0 && visibleCount === 0) {
+                if (!noMatchRow) {
+                    noMatchRow = document.createElement('tr');
+                    noMatchRow.innerHTML = `<td colspan="${colSpan}" class="py-8 text-center text-xs font-semibold text-slate-400"><i class="fas fa-search mr-1.5"></i>${emptyMsg}</td>`;
+                    tbody.appendChild(noMatchRow);
+                }
+                noMatchRow.classList.remove('hidden');
+            } else if (noMatchRow) {
+                noMatchRow.classList.add('hidden');
+            }
+        }
+
+        input.addEventListener('input', filterRows);
+        if (clearBtn) {
+            clearBtn.addEventListener('click', function() {
+                input.value = '';
+                filterRows();
+                input.focus();
+            });
+        }
+    }
+
+    setupTableSearch('businessRegisterSearch', 'businessRegisterClear', 'businessRegisterBody', 6, 'No matching businesses found.');
+    setupTableSearch('subBranchesSearch', 'subBranchesClear', 'subBranchesBody', 6, 'No matching sub-branches found.');
+    setupTableSearch('paymentsHistorySearch', 'paymentsHistoryClear', 'paymentsHistoryBody', 9, 'No matching subscription payments found.');
+});
 </script>
+
+<!-- Payment Screenshot Preview Modal -->
+<div id="screenshotPreviewModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4" onclick="if(event.target === this) closeScreenshotModal()">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full p-5 shadow-2xl border border-slate-200 dark:border-slate-700">
+        <div class="flex items-center justify-between mb-3">
+            <div>
+                <h3 class="text-base font-bold text-slate-800 dark:text-white" data-translate="Payment Screenshot">Payment Screenshot</h3>
+                <p id="screenshotModalRef" class="text-xs text-slate-400 font-mono"></p>
+            </div>
+            <button type="button" onclick="closeScreenshotModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white flex items-center justify-center">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div class="rounded-xl overflow-hidden bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-700 flex items-center justify-center max-h-[70vh]">
+            <img id="screenshotModalImg" alt="Payment Screenshot" class="max-w-full max-h-[68vh] object-contain">
+        </div>
+    </div>
+</div>
 {% endblock %}

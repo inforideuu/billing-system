@@ -1,0 +1,564 @@
+================================================================================
+           ZENELAIT INFOTECH - RETAIL BILLING SYSTEM
+      COMPLETE SOFTWARE WORKFLOW, ROLES & RESPONSIBILITIES MANUAL
+================================================================================
+Document Type: Software Operational Manual & Architecture Guide
+Format: Plain Text / Notepad Documentation
+System: Multi-Tenant Cloud/Local Retail POS & Inventory Billing Suite
+Technologies: Django (Python), PostgreSQL / SQLite, Tailwind CSS, Chart.js, 
+              HTML5-QRCode Scanner, Web Speech API (Voice Recognition)
+================================================================================
+
+--------------------------------------------------------------------------------
+TABLE OF CONTENTS
+--------------------------------------------------------------------------------
+1. EXECUTIVE OVERVIEW & SYSTEM ARCHITECTURE
+2. USER ROLES & DETAILED RESPONSIBILITIES
+   2.1 Super Admin (Platform Owner)
+   2.2 Admin (Shop Owner / Store Manager)
+   2.3 Cashier (Billing Staff / Counter Operator)
+   2.4 Role Permission Matrix
+3. COMPLETE END-TO-END SYSTEM WORKFLOWS
+   3.1 Client Onboarding & Demo Request Workflow
+   3.2 Subscription Plans & Payment Verification Workflow (Razorpay & UPI UTR)
+   3.3 Store Setup & Initial Configuration Workflow
+   3.4 Inventory Management & Batch/Expiry Tracking Workflow
+   3.5 Supplier Purchases & Stock Replenishment Workflow
+   3.6 Point of Sale (POS) Billing & Checkout Workflow
+   3.7 Invoice Generation, Printing, WhatsApp & Email Dispatch Workflow
+   3.8 Dynamic Pricing & Automated Clearance Discount Workflow
+   3.9 AI Retail Assistant & Hands-Free Voice Chatbot Workflow
+   3.10 Smart Insights & Predictive Demand Forecasting Workflow
+   3.11 Festival Offers & Seasonal Discounts Workflow
+   3.12 Financial Accounting, Tax Auditing & P&L Reporting Workflow
+4. DATA ISOLATION & MULTI-TENANCY SECURITY
+5. TECHNICAL DIRECTORY OF PAGES & MODULES
+6. DAILY OPERATIONAL CHECKLIST & BEST PRACTICES
+7. TROUBLESHOOTING & EMERGENCY RECOVERY
+
+================================================================================
+1. EXECUTIVE OVERVIEW & SYSTEM ARCHITECTURE
+================================================================================
+The Zenelait Infotech Billing System is an enterprise-grade retail POS and 
+inventory management software designed for retail outlets, grocery stores, 
+pharmacies, electronics shops, and supermarkets.
+
+The platform is designed around a multi-tenant Software-as-a-Service (SaaS) 
+architecture:
+- Single deployment supporting multiple isolated retail shops/businesses.
+- Independent inventory, customer databases, sales invoices, staff accounts, 
+  and tax reports for each shop.
+- Built-in GST (Goods and Services Tax) compliance supporting both B2C and B2B 
+  transactions (HSN/SAC codes, CGST, SGST, IGST, buyer GSTIN).
+- Intelligent analytics engine with automated batch expiry prevention, dynamic 
+  pricing, and an AI chat assistant with voice input capabilities.
+
+
+================================================================================
+2. USER ROLES & DETAILED RESPONSIBILITIES
+================================================================================
+
+--------------------------------------------------------------------------------
+2.1 SUPER ADMIN (PLATFORM OWNER)
+--------------------------------------------------------------------------------
+The Super Admin oversees the entire software deployment across all client 
+businesses, handles software licensing, subscription plans, and approves new 
+store signups.
+
+Key Responsibilities:
+1. SaaS Platform Governance:
+   - Monitor total active businesses, registered stores, and platform health.
+   - Access the Super Admin Control Console (`/super-admin/`).
+2. Client Onboarding & Demo Approval:
+   - Review incoming trial and demo requests submitted from the landing page.
+   - Approve requests (automatically generates client store, administrator 
+     account, and trial credentials) or decline invalid requests.
+3. Subscription Plan Creation & Feature Gating:
+   - Configure tiered packages (e.g., Bronze, Silver, Gold, Platinum).
+   - Set billing prices for 3-Month, 6-Month, and 12-Month cycles.
+   - Set maximum cashier limits allowed per store (-1 for unlimited).
+   - Toggle module permissions per plan:
+     * Festival Offers module access (`has_festival_offers`)
+     * Batch & Expiry tracking module access (`has_batch_tracking`)
+     * Smart Insights module access (`has_smart_insights`)
+     * Predictive Demand Forecasting access (`has_forecasting`)
+     * Dynamic Automated Pricing access (`has_dynamic_pricing`)
+     * Advanced Financial/Tax Reports access (`has_advanced_reports`)
+4. Payment Auditing & Manual UPI UTR Verification:
+   - Inspect offline/UPI payments submitted by store owners.
+   - Verify transaction UTR reference numbers against bank deposits.
+   - Approve or reject subscription renewals with one-click activation.
+5. Store Lifecycle Management:
+   - Manually create, edit, pause, suspend, or delete tenant businesses.
+   - Manually extend subscription validity dates when necessary.
+
+--------------------------------------------------------------------------------
+2.2 ADMIN (SHOP OWNER / STORE MANAGER)
+--------------------------------------------------------------------------------
+The Admin has full operational sovereignty over their individual store. They 
+configure shop branding, inventory, pricing policies, staff, and financial 
+records.
+
+Key Responsibilities:
+1. Store Branding & Statutory Configuration:
+   - Update Store Legal Name, Owner Contact, Store Address, Phone, and Email.
+   - Upload official Store Logo for receipts and invoices.
+   - Configure Store GSTIN identification number for tax invoicing.
+2. Staff & Cashier Management:
+   - Create cashier accounts within the quota allocated by their subscription.
+   - Modify cashier passwords, contact details, and active status.
+   - Reassign or revoke staff credentials upon resignation.
+3. Catalog & Inventory Control:
+   - Maintain product categories and product masters (Name, SKU/Barcode, HSN/SAC, 
+     Base Selling Price, GST tax rate, Min Stock Alert level).
+   - Differentiate physical items ('PRODUCT') from billable services ('SERVICE').
+   - Export inventory records into spreadsheet format.
+4. Batch, Expiry & Supplier Management:
+   - Create supplier profiles (Name, Phone, GSTIN, Address).
+   - Record inward Purchase Orders with supplier invoice numbers and unit costs.
+   - Log production/expiry batches with unique batch numbers.
+5. Intelligent Automation & Rule Configuration:
+   - Configure threshold alert limits (Low stock threshold, Expiry alert days).
+   - Enable/disable dynamic pricing and customize percentage rules:
+     * Clearance discount percentage for near-expiry items.
+     * Low stock markup percentage to prevent sudden stock-out loss.
+     * High demand markup percentage for fast-moving goods.
+6. Marketing & Festival Campaigns:
+   - Create discount campaigns with percentage or fixed deductions.
+   - Apply offers globally or restrict to selected categories or items.
+   - Activate/deactivate store-wide "Festival Offer Mode" with a master toggle.
+7. Financial Auditing, Profit & Loss, and Tax Filing:
+   - Review daily sales summaries, monthly revenue, and average transaction size.
+   - Examine GST tax breakdown by slab (0%, 5%, 12%, 18%, 28%) for GST returns.
+   - Track business Profit & Loss balance (Total Revenue vs Purchase Costs).
+8. AI Chatbot Supervision:
+   - Use the AI assistant to perform natural language shop inquiries.
+
+--------------------------------------------------------------------------------
+2.3 CASHIER (BILLING STAFF / COUNTER OPERATOR)
+--------------------------------------------------------------------------------
+The Cashier operates the fast-paced front-of-house Point of Sale (POS) terminal. 
+Their workspace is focused on rapid checkout, customer service, and receipt 
+issuance.
+
+Key Responsibilities:
+1. Fast Billing & POS Operation:
+   - Scan barcodes using USB laser scanners or the built-in webcam scanner.
+   - Search the item catalog by item name, SKU, or category filter.
+   - Adjust product quantities and verify line-item totals in the cart.
+   - Observe dynamic price indicators and automatic promotional discounts.
+2. Customer Relation Handling:
+   - Search existing customer database by phone number or name.
+   - Register new walk-in customers on the fly directly inside the billing pane.
+   - Record customer GSTIN for corporate B2B clients demanding tax credit.
+3. Payment Collection & Invoicing:
+   - Select customer payment method: Cash, Card, or UPI / QR.
+   - Finalize the transaction to automatically decrement batch & stock levels.
+   - Trigger instant WhatsApp digital invoice delivery to customer phone.
+   - Print thermal receipts or A4 tax invoices.
+   - Download invoice as an image or email digital copy on customer request.
+4. AI Assistant Inquiries:
+   - Query the AI assistant for product price checks, stock availability, or 
+     their personal daily invoice totals.
+   - Note: Cashiers are strictly blocked from viewing company profit margins, 
+     purchase costs, supplier ledgers, or owner settings.
+
+--------------------------------------------------------------------------------
+2.4 ROLE PERMISSION MATRIX
+--------------------------------------------------------------------------------
+Feature / Capability            | Super Admin | Store Admin | Cashier
+--------------------------------|:-----------:|:-----------:|:-------:
+Access Super Admin Console      |     YES     |     NO      |   NO
+Approve Public Demo Requests    |     YES     |     NO      |   NO
+Manage Subscription Plans       |     YES     |     NO      |   NO
+Verify Offline UPI Payments     |     YES     |     NO      |   NO
+Configure Store Profile & GSTIN |     NO      |     YES     |   NO
+Create & Manage Staff/Cashiers  |     NO      |     YES     |   NO
+Create Products & Categories    |     NO      |     YES     |   NO
+Record Supplier Purchases       |     NO      |     YES     |   NO
+Manage Batches & Expiry Dates   |     NO      |     YES     |   NO
+Configure Dynamic Pricing Rules |     NO      |     YES     |   NO
+Create Festival Offers          |     NO      |     YES     |   NO
+View Store Profit & Loss / Tax  |     NO      |     YES     |   NO
+Operate POS Billing Terminal    |     NO      |     YES     |   YES
+Add / Edit Customers            |     NO      |     YES     |   YES
+Issue, Print & Email Invoices   |     NO      |     YES     |   YES
+AI Chatbot (Basic Lookups)      |     YES     |     YES     |   YES
+AI Chatbot (Financial Data)     |     YES     |     YES     |   NO
+
+
+================================================================================
+3. COMPLETE END-TO-END SYSTEM WORKFLOWS
+================================================================================
+
+--------------------------------------------------------------------------------
+3.1 CLIENT ONBOARDING & DEMO REQUEST WORKFLOW
+--------------------------------------------------------------------------------
+Step 1: Public Discovery
+  - Prospective shop owner visits the landing page (`/`).
+  - Clicks "Request a Free Demo" button.
+Step 2: Submission
+  - Submits business name, owner name, contact email, phone number, and desired 
+    account username and password.
+  - The request is saved in the database with status `PENDING`.
+Step 3: Super Admin Review
+  - Super Admin logs in and opens `/super-admin/demo-requests/`.
+  - Reviews client details and verifies contact authenticity.
+Step 4: Approval & Automatic Provisioning
+  - Super Admin clicks "Approve Request".
+  - The system automatically:
+    a) Creates a new `Business` tenant profile.
+    b) Creates a `User` account with role `ADMIN`.
+    c) Links the user to the business.
+    d) Assigns an initial active trial period.
+    e) Seeds default product categories and demo products.
+  - The shop owner can immediately log in and begin using the software.
+
+--------------------------------------------------------------------------------
+3.2 SUBSCRIPTION PLANS & PAYMENT VERIFICATION WORKFLOW
+--------------------------------------------------------------------------------
+Step 1: Plan Selection
+  - Store Admin navigates to `/subscription/purchase/`.
+  - Views available packages (duration: 3 Months, 6 Months, or 12 Months).
+  - Selects preferred tier and clicks "Proceed to Checkout".
+Step 2: Checkout Choice
+  - Option A: Online Gateway (Razorpay)
+    * User enters card/UPI details in the secure modal.
+    * Gateway callback verifies payment signature.
+    * Subscription end-date is immediately extended upon success.
+  - Option B: Manual Direct UPI Payment
+    * User scans store QR code displayed on checkout page.
+    * Transfers amount via GPay, PhonePe, Paytm, etc.
+    * Enters the 12-digit UPI Transaction Reference (UTR) number on the form.
+    * Submits payment record (status set to `PENDING`).
+Step 3: Super Admin Verification
+  - Super Admin receives notification of pending payment in their console.
+  - Verifies the bank statement for the matching UTR number and amount.
+  - Clicks "Approve Payment":
+    * Payment status updates to `SUCCESS`.
+    * Store subscription duration is automatically credited and renewed.
+    * Store features remain uninterrupted.
+
+--------------------------------------------------------------------------------
+3.3 STORE SETUP & INITIAL CONFIGURATION WORKFLOW
+--------------------------------------------------------------------------------
+Step 1: Profile & Branding
+  - Store Admin navigates to Settings.
+  - Sets trade name, registered address, customer care number, and email.
+  - Uploads shop logo (automatically formatted onto receipt headers).
+  - Inputs 15-digit GSTIN (Goods and Services Tax Identification Number).
+Step 2: Operational Thresholds
+  - Configures Low Stock Threshold (default: 5 units).
+  - Configures Expiry Warning Horizon (default: 30 days before expiration).
+Step 3: Cashier Onboarding
+  - Admin opens `/store/cashiers/`.
+  - Clicks "Add New Cashier".
+  - Enters username, staff name, email, and password.
+  - Cashier quota is automatically enforced based on the active plan.
+
+--------------------------------------------------------------------------------
+3.4 INVENTORY MANAGEMENT & BATCH/EXPIRY TRACKING WORKFLOW
+--------------------------------------------------------------------------------
+Step 1: Category Setup
+  - Admin navigates to `/inventory/` and defines departments/categories 
+    (e.g., Beverages, Dairy, Electronics, FMCG).
+Step 2: Product Master Creation
+  - Clicks "Add Product".
+  - Enters:
+    * Product Name
+    * SKU / Barcode (used for instant laser scanner lookup)
+    * Category
+    * HSN/SAC Code (statutory GST tax classification code)
+    * Base Price (INR)
+    * GST Rate Slab (0%, 5%, 12%, 18%, or 28%)
+    * Minimum Stock Reorder Level
+    * Item Type: 'PRODUCT' (inventory-tracked physical item) or 'SERVICE' 
+      (billable labor/service with no stock decrement)
+Step 3: Batch Association
+  - For perishable or medical goods, Admin navigates to `/intelligence/batches/`.
+  - Clicks "Add New Batch".
+  - Links batch to product, enters unique Batch Number, Manufacturing Date, 
+    Expiry Date, and Initial Quantity.
+  - Product master stock automatically synchronizes with total unexpired batches.
+
+--------------------------------------------------------------------------------
+3.5 SUPPLIER PURCHASES & STOCK REPLENISHMENT WORKFLOW
+--------------------------------------------------------------------------------
+Step 1: Supplier Registration
+  - Admin registers vendor profile (Vendor Name, Phone, Email, Address, GSTIN).
+Step 2: Inward Purchase Logging
+  - Admin navigates to `/inventory/purchase/add/`.
+  - Inputs Supplier Invoice Number, Purchase Date, and Payment Method (Cash, 
+    Card, Credit).
+  - Adds line items: Product, Quantity Received, and Inward Unit Cost.
+  - If batch tracking is enabled, associates the incoming quantity with a Batch.
+Step 3: Inventory & Ledger Update
+  - On save, system automatically:
+    a) Increases the product stock quantity.
+    b) Increases batch stock quantity.
+    c) Logs the total purchase cost in the shop financial ledger for P&L balance.
+
+--------------------------------------------------------------------------------
+3.6 POINT OF SALE (POS) BILLING & CHECKOUT WORKFLOW
+--------------------------------------------------------------------------------
+Step 1: Terminal Access
+  - Cashier or Admin opens `/billing/`.
+  - POS screen loads catalog products, categories, active promotions, and 
+    empty invoice cart.
+Step 2: Adding Items to Cart (3 Rapid Methods)
+  - Method A (Laser Barcode Scanner): Cashier scans item barcode. Scanner types 
+    SKU into barcode field and automatically presses Enter. Item is added in 
+    milliseconds.
+  - Method B (Integrated Camera Scanner): Cashier clicks the camera icon, holds 
+    product barcode or QR code in front of webcam/device camera. The system 
+    beeps and adds the product.
+  - Method C (Visual Catalog Search): Cashier searches item by name or clicks 
+    category pills.
+Step 3: Intelligent Cart Calculation
+  - As items are added:
+    * Dynamic pricing engine checks for near-expiry discounts or surge markups.
+    * Active festival discounts (if enabled) are calculated automatically.
+    * CGST and SGST amounts are calculated based on item GST rates.
+    * Grand total updates in real time.
+Step 4: Customer Assignment
+  - Walk-in Customer: Default pre-filled.
+  - Existing Customer: Cashier types phone number, customer details auto-fill.
+  - New Customer: Cashier enters name, phone, email, and optional B2B GSTIN.
+Step 5: Payment Processing
+  - Cashier chooses payment mode: Cash, Card, or UPI/Card.
+  - (Optional) Cashier leaves "Send Invoice via WhatsApp" checked.
+  - Clicks "Complete Payment & Generate Invoice".
+Step 6: Backend Execution & Stock Lock
+  - System verifies stock availability.
+  - If batch-tracked, the system selects batches using FIFO (First-In, First-Out) 
+    prioritizing earliest expiring unexpired batches.
+  - Automatically decrements batch quantities and master stock quantity.
+  - Creates immutable `Invoice` and `InvoiceItem` records.
+  - Returns generated Invoice ID.
+
+--------------------------------------------------------------------------------
+3.7 INVOICE GENERATION, PRINTING, WHATSAPP & EMAIL DISPATCH WORKFLOW
+--------------------------------------------------------------------------------
+Step 1: Invoice Display
+  - POS automatically redirects to `/billing/invoice/<id>/`.
+  - Displays GST-compliant Tax Invoice featuring:
+    * Store logo, trade name, address, phone, GSTIN.
+    * Invoice serial number, date, and cashier username.
+    * Customer name, phone, and Buyer GSTIN (for B2B input tax credit).
+    * Table of items with HSN/SAC, Quantity, Unit Price, GST%, and Total.
+    * Subtotal, CGST, SGST, Applied Festival Discount, and Grand Total.
+Step 2: Dispatch Options (Single-Click Actions)
+  - Thermal / Standard Printing:
+    * Clicks "Print Invoice" (calls `window.print()`).
+    * Clean print CSS hides navbar, sidebars, and buttons, formatting crisp 
+      output for receipt printers or A4 paper.
+  - Download as Image:
+    * Clicks "Download Image".
+    * `html2canvas` renders invoice DOM element directly into high-res PNG file.
+  - Email Digital Invoice:
+    * Clicks "Email Invoice", enters customer email.
+    * Server generates branded HTML email invoice with attached PNG and sends 
+      via SMTP.
+  - WhatsApp Dispatch:
+    * If phone number was entered during POS checkout, clicking WhatsApp opens 
+      a pre-formatted WhatsApp chat link with transaction summary.
+
+--------------------------------------------------------------------------------
+3.8 DYNAMIC PRICING & AUTOMATED CLEARANCE DISCOUNT WORKFLOW
+--------------------------------------------------------------------------------
+The system features a rule-based automated pricing engine designed to maximize 
+revenue and eliminate inventory write-offs:
+
+Priority Order of Execution:
+1. Near-Expiry Clearance Discount (Top Priority):
+   - Trigger: An active batch of the product has an expiry date within the 
+     store's configured `expiry_alert_days` (e.g., 30 days).
+   - Action: Price is automatically discounted by `pricing_clearance_percent` 
+     (e.g., 20% off).
+   - Display: POS displays a glowing badge: "Clearance Discount (20% off) - 
+     Batch expiring in X days".
+2. Low Stock Scarcity Markup (Second Priority):
+   - Trigger: Product physical stock drops below `low_stock_threshold`.
+   - Action: Price is marked up by `pricing_low_stock_percent` (e.g., +10%).
+   - Display: POS displays: "Low Stock Markup (+10%)".
+3. High Demand Surge Markup (Third Priority):
+   - Trigger: Product sales velocity over the past 7 days exceeds 1.5 units/day.
+   - Action: Price is marked up by `pricing_high_demand_percent` (e.g., +15%).
+   - Display: POS displays: "High Demand Markup (+15%)".
+4. Base Price Fallback:
+   - When no trigger conditions are met, standard master price applies.
+
+--------------------------------------------------------------------------------
+3.9 AI RETAIL ASSISTANT & HANDS-FREE VOICE CHATBOT WORKFLOW
+--------------------------------------------------------------------------------
+Step 1: Activation
+  - Any logged-in user clicks the floating AI bubble at the bottom right of the 
+    screen or presses the voice mic button.
+Step 2: Natural Query Input
+  - User can type queries or speak into the microphone (Web Speech API converts 
+    spoken audio into text in real time).
+Step 3: Query Routing & Role Enforcement
+  - The Query Router parses the prompt against known business intents:
+    * "Today's sales" -> Aggregates today's paid invoices.
+    * "Low stock products" -> Lists items at or below threshold.
+    * "Price of [product]" -> Searches catalog and reports base/dynamic price.
+    * "Top selling products" -> Analyzes 30-day invoice item quantities.
+    * "Pending demos" (Super Admin only) -> Lists pending trial signups.
+    * "Verify payment" (Super Admin only) -> Lists pending UPI UTR deposits.
+  - Role Boundary Check:
+    * If a Cashier asks for "profit", "margin", "ledger", or "store tax", the AI 
+      politely declines and restricts data access.
+Step 4: Formatted Response & Interactive Suggestions
+  - Returns markdown tables and clickable pill suggestions for follow-up 
+    questions.
+
+--------------------------------------------------------------------------------
+3.10 SMART INSIGHTS & PREDICTIVE DEMAND FORECASTING WORKFLOW
+--------------------------------------------------------------------------------
+Step 1: Background Data Processing
+  - The system analyzes 30-day and 7-day sales velocities for all active items.
+Step 2: Stock Run-Out Prediction
+  - Calculates: `Stockout Days = Current Stock / Average Daily Sales`.
+  - Flags critical alerts if stockout is expected within 3 days (Critical) or 
+    7 days (Warning).
+Step 3: Merchandise Classification
+  - Top Sellers: Items generating top 80% volume.
+  - Slow Movers: Items with low sales relative to stock on hand.
+  - Dead Stock: Items with zero sales over the last 30+ days.
+Step 4: Multi-Channel Alert Delivery
+  - Alerts are displayed on the Insights Dashboard (`/intelligence/insights/`).
+  - Bell dropdown in top navigation displays real-time badge count.
+  - Synthetic Web Audio chime plays when new urgent alerts arrive.
+  - Email digest is dispatched to store management.
+
+--------------------------------------------------------------------------------
+3.11 FESTIVAL OFFERS & SEASONAL DISCOUNTS WORKFLOW
+--------------------------------------------------------------------------------
+Step 1: Campaign Design
+  - Admin opens `/billing/festival-offers/`.
+  - Enters Campaign Name (e.g., "Diwali Mega Sale", "New Year Clearance").
+  - Chooses Discount Type: Percentage (e.g., 10%) or Fixed (e.g., Rs. 50).
+  - Selects Start Date & End Date.
+  - Sets Priority integer (higher priority applies first when rules overlap).
+Step 2: Targeting Rules
+  - Apply to All: Applies discount to every item in the store.
+  - Selective Targeting: Selects specific products or entire categories.
+Step 3: Master Activation
+  - Admin toggles the "Festival Mode" master switch to ON.
+  - POS immediately applies and visualizes the discount across matching items.
+
+--------------------------------------------------------------------------------
+3.12 FINANCIAL ACCOUNTING, TAX AUDITING & P&L REPORTING WORKFLOW
+--------------------------------------------------------------------------------
+Step 1: Comprehensive Ledger (`/reports/`)
+  - Aggregates Gross Sales, Cost of Goods Purchased, and Net Balance.
+  - Displays recent invoice ledger and supplier purchase ledger.
+Step 2: Dynamic GST Slabs Breakdown
+  - Inspects all sold line items and categorizes revenue by statutory GST slab 
+    (0%, 5%, 12%, 18%, 28%).
+  - Separates Gross Amount, Taxable Net Value, CGST (Central Tax), and SGST 
+    (State Tax).
+  - Enables accountants to prepare monthly GSTR-1 and GSTR-3B filings without 
+    external software.
+Step 3: Executive Summary & Profit/Loss (`/reports/tax-profit/`)
+  - Compares gross revenues against purchase expenses to display net gross 
+    margins.
+  - Visualizes monthly revenue trends using Chart.js graphs.
+
+
+================================================================================
+4. DATA ISOLATION & MULTI-TENANCY SECURITY
+================================================================================
+1. Database Isolation:
+   - Every core business table (`Product`, `Category`, `Customer`, `Invoice`, 
+     `Purchase`, `Batch`, `Supplier`, `FestivalOffer`, `ChatSession`) contains 
+     a foreign key reference to `core.Business`.
+2. Middleware & Query Scoping:
+   - All database queries are filtered through `filter_by_business(queryset, request)`.
+   - Store owners and cashiers can NEVER access, query, or view records belonging 
+     to another retail shop.
+3. Feature Authorization (`@plan_feature_required`):
+   - Access to advanced modules (Insights, Batches, Festival Offers, Dynamic 
+     Pricing, Advanced Reports) is strictly gated by the store's active 
+     subscription plan.
+4. Role Protection (`@role_required`):
+   - Django view decorators ensure cashiers cannot access management or 
+     configuration URLs.
+
+
+================================================================================
+5. TECHNICAL DIRECTORY OF PAGES & MODULES
+================================================================================
+URL Path                       | Allowed Roles       | Module Description
+-------------------------------|---------------------|--------------------------
+`/`                            | Public / All        | Marketing Homepage & Demo Form
+`/dashboard/`                  | Admin, Cashier      | Store Sales KPI Overview
+`/billing/`                    | Admin, Cashier      | POS Terminal & Barcode Scanner
+`/billing/customers/`          | Admin, Cashier      | Customer Directory
+`/billing/invoice/<id>/`       | Admin, Cashier      | Invoice Viewer, Print, Email
+`/billing/festival-offers/`    | Admin               | Festival Offers Management
+`/inventory/`                  | Admin               | Product Catalog Master
+`/inventory/add/`              | Admin               | Create New Product / Service
+`/inventory/purchase/add/`     | Admin               | Log Supplier Purchase Order
+`/intelligence/insights/`      | Admin               | AI Insights & Forecasting
+`/intelligence/batches/`       | Admin               | Batch & Expiry Date Registry
+`/intelligence/settings/`      | Admin               | Dynamic Pricing & Thresholds
+`/reports/`                    | Admin               | General Ledger & GST Breakdown
+`/reports/summary/`            | Admin               | Monthly Sales Analytics
+`/reports/tax-profit/`         | Admin               | Profit & Loss Statement
+`/store/cashiers/`             | Admin               | Staff / Cashier Accounts
+`/subscription/purchase/`      | Admin               | Plan Upgrade & Renewal
+`/super-admin/`                | Super Admin         | Platform Command Console
+`/super-admin/demo-requests/`  | Super Admin         | Public Demo Approvals
+`/super-admin/plans/`          | Super Admin         | SaaS Subscription Plans
+
+
+================================================================================
+6. DAILY OPERATIONAL CHECKLIST & BEST PRACTICES
+================================================================================
+
+Morning Opening Routine (Cashier & Admin):
+[ ] Turn on terminal and open billing portal in browser.
+[ ] Check notification bell for low stock or expired batch warnings.
+[ ] Ensure receipt printer is loaded with paper rolls.
+[ ] Test barcode scanner or webcam scanning on a test product.
+[ ] Verify cash drawer float amount.
+
+Throughout the Shift (Cashier):
+[ ] Enter or search customer mobile number for WhatsApp receipt delivery.
+[ ] Verify item prices and confirm dynamic clearance discounts on screen.
+[ ] Select correct payment mode (Cash, Card, UPI) before finalizing.
+[ ] Ensure customer receives printed receipt or WhatsApp/email invoice.
+
+Evening Closing Routine (Admin & Cashier):
+[ ] Cashier queries AI Assistant: "Today's sales count" and reconciles cash.
+[ ] Admin reviews `/dashboard/` for day's total revenue and invoice volume.
+[ ] Admin inspects `/intelligence/insights/` for run-out predictions and prepares 
+    replenishment purchase orders for tomorrow.
+[ ] Log out from user session to lock POS terminal.
+
+
+================================================================================
+7. TROUBLESHOOTING & EMERGENCY RECOVERY
+================================================================================
+Issue 1: Barcode scanner does not populate product
+  - Solution: Verify that the product SKU in the database matches the exact 
+    barcode number. Ensure the cursor is inside the barcode input field or use 
+    the camera scanner.
+Issue 2: "Cannot sell product: Insufficient unexpired batch stock"
+  - Cause: All existing batches of this product are past their expiration date.
+  - Solution: The software prevents selling expired products to protect 
+    consumer safety. Admin must log new unexpired stock in `/intelligence/batches/`.
+Issue 3: Camera scanner will not turn on
+  - Solution: Ensure the browser has permission to access the camera. Check 
+    browser privacy settings and click "Allow" on the camera prompt.
+Issue 4: Cashier cannot see Profit & Loss or Inventory menus
+  - Cause: Role-Based Access Control correctly restricts cashiers from viewing 
+    confidential business financials. Admin login is required.
+Issue 5: WhatsApp receipt fails to open
+  - Solution: Ensure the customer phone number was entered with valid digits 
+    (10-digit mobile number) without special characters.
+
+================================================================================
+               END OF NOTEPAD MANUAL - ZENELAIT INFOTECH
+================================================================================

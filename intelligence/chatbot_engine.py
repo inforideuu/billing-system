@@ -13,7 +13,7 @@ def route_chatbot_query(user, business, query_text):
     and formulate a beautifully formatted response.
     """
     query = query_text.lower().strip()
-    user_role = getattr(user.profile, 'role', 'CASHIER')
+    user_role = user.profile.role if (user and hasattr(user, 'profile') and user.profile) else 'CASHIER'
     
     # Super Admin specific intents
     if user_role == 'SUPER_ADMIN':
@@ -129,20 +129,26 @@ def route_chatbot_query(user, business, query_text):
 
     # 3. Low Stock Intent
     if any(k in query for k in ['low stock', 'out of stock', 'stock warning', 'run out', 'low in stock']):
-        low_stock_threshold = business.low_stock_threshold
+        if not business.low_stock_alerts_enabled:
+            return {
+                'message': "🔕 Low stock alerts are currently turned **OFF** in Organization Settings.",
+                'is_system_data': False,
+                'suggestions': ["Top selling products", "Today's sales"]
+            }
+        from django.db.models import F
         products = Product.objects.filter(
             business=business,
             item_type='PRODUCT',
-            stock_quantity__lte=low_stock_threshold
+            stock_quantity__lte=F('min_stock_level')
         ).order_by('stock_quantity')
         
         if products.exists():
-            msg = f"⚠️ **Low Stock Alert (Threshold: {low_stock_threshold} units):**\n\n"
-            msg += "| Product Name | SKU | Stock Qty |\n| :--- | :--- | :--- |\n"
+            msg = "⚠️ **Low Stock Alert (Per-Product Thresholds):**\n\n"
+            msg += "| Product Name | SKU | Stock Qty | Threshold |\n| :--- | :--- | :--- | :--- |\n"
             payload_list = []
             for p in products:
-                msg += f"| {p.name} | `{p.sku}` | **{p.stock_quantity}** |\n"
-                payload_list.append({'name': p.name, 'sku': p.sku, 'stock': p.stock_quantity})
+                msg += f"| {p.name} | `{p.sku}` | **{p.stock_quantity}** | {p.min_stock_level} |\n"
+                payload_list.append({'name': p.name, 'sku': p.sku, 'stock': p.stock_quantity, 'threshold': p.min_stock_level})
             msg += "\n💡 *Suggested action: Please generate a purchase order soon to replenish these items.*"
             return {
                 'message': msg,
@@ -234,15 +240,15 @@ def route_chatbot_query(user, business, query_text):
                 'suggestions': ["Today's sales", "Low stock products"]
             }
             
-        today = date.today()
-        first_of_this_month = today.replace(day=1)
-        last_month_end = first_of_this_month - timedelta(days=1)
-        last_month_start = last_month_end.replace(day=1)
+        local_now = timezone.localtime()
+        this_month_start_dt = local_now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        last_month_end_dt = this_month_start_dt - timedelta(days=1)
+        last_month_start_dt = last_month_end_dt.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         
         invoices = Invoice.objects.filter(
             business=business,
-            date__date__gte=last_month_start,
-            date__date__lte=last_month_end,
+            date__gte=last_month_start_dt,
+            date__lt=this_month_start_dt,
             status='PAID'
         )
         
@@ -258,7 +264,7 @@ def route_chatbot_query(user, business, query_text):
         avg_basket = float(total_rev) / float(inv_count) if inv_count > 0 else 0.00
         
         msg = (
-            f"📅 **Sales Ledger Report (Last Month: {last_month_start.strftime('%B %Y')}):**\n\n"
+            f"📅 **Sales Ledger Report (Last Month: {last_month_start_dt.strftime('%B %Y')}):**\n\n"
             f"📈 **Total Revenue Generated:** ₹{total_rev:.2f}\n"
             f"💼 **Tax Collected (GST):** ₹{total_tax:.2f}\n"
             f"🧾 **Invoices Processed:** {inv_count} bills\n"
@@ -330,43 +336,18 @@ def route_chatbot_query(user, business, query_text):
             'suggestions': ["Low stock products", "Today's sales"]
         }
 
-    # 9. Fallback general conversational responses (with LLM simulation or Gemini integration)
-    gemini_key = os.environ.get("GEMINI_API_KEY", "")
-    if gemini_key:
-        import requests
-        import json
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={gemini_key}"
-        headers = {'Content-Type': 'application/json'}
-        prompt = (
-            f"You are the intelligent assistant for the RetailPos Billing Platform. "
-            f"A user ({user.username}, role: {user_role}) asks: '{query_text}'. "
-            f"The business is '{business.name}'. "
-            f"Provide a friendly, highly concise (max 3 sentences) response. "
-            f"Do not mention passwords or restricted files."
-        )
-        data = {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"maxOutputTokens": 150}
-        }
-        try:
-            res = requests.post(url, headers=headers, data=json.dumps(data), timeout=5)
-            if res.status_code == 200:
-                ai_text = res.json()['candidates'][0]['content']['parts'][0]['text'].strip()
-                return {
-                    'message': ai_text,
-                    'is_system_data': False,
-                    'suggestions': ["Today's sales", "Low stock products", "Pending payments"]
-                }
-        except Exception:
-            pass # fallback to local conversational engine
+    # 9. Dynamic Role-Based AI Responder Powered by Groq Cloud
+    groq_response = query_groq_ai(user, business, query_text)
+    if groq_response:
+        return groq_response
 
-    # Local natural conversational responder (Fallback)
+    # 10. Local natural conversational responder (Offline / Fallback)
     greetings = ['hi', 'hello', 'hey', 'greetings', 'help', 'who are you']
     if any(g in query for g in greetings):
         return {
             'message': (
                 f"👋 Hello **{user.username}**! I am your **RetailPos AI Assistant**.\n\n"
-                "I can fetch live data for you in real-time. Try asking me:\n"
+                "I can answer retail questions and fetch live data in real-time according to your role:\n"
                 "* 📊 *'Show today's sales'*\n"
                 "* ⚠️ *'Which products are low in stock?'*\n"
                 "* ⏳ *'Are there any pending payments?'*\n"
@@ -387,3 +368,103 @@ def route_chatbot_query(user, business, query_text):
         'is_system_data': False,
         'suggestions': ["Today's sales", "Low stock products", "Pending payments"]
     }
+
+
+def query_groq_ai(user, business, query_text):
+    """
+    Query Groq Cloud LLM API with strict role-based constraints, live store grounding,
+    and bilingual English/Tamil intelligence.
+    """
+    import requests
+    from django.conf import settings
+    
+    api_key = getattr(settings, 'GROQ_API_KEY', None) or os.environ.get('GROQ_API_KEY', '')
+    if not api_key:
+        return None
+        
+    user_role = user.profile.role if (user and hasattr(user, 'profile') and user.profile) else 'CASHIER'
+    business_name = business.name if business else 'Zenelait Retail Billing Network'
+    
+    # Construct Role-Specific System Instructions & Strict Boundaries
+    if user_role == 'SUPER_ADMIN':
+        role_instructions = (
+            "You are the executive AI Assistant for the SUPER ADMIN of the Zenelait Billing System platform. "
+            "You have complete visibility across the entire multi-tenant software network. "
+            "PERMISSIONS: You can discuss platform-wide metrics, business onboarding, subscription tiers, "
+            "system health, GST policies, cloud deployment, and strategic administrative decisions. "
+            "Provide insightful, professional, and authoritative guidance."
+        )
+        suggestions = ["Show pending demo requests", "Show pending payments", "Platform revenue tips"]
+    elif user_role == 'ADMIN':
+        total_prods = Product.objects.filter(business=business).count() if business else 0
+        role_instructions = (
+            f"You are the intelligent business co-pilot for the SHOP OWNER (ADMIN) of '{business_name}'. "
+            f"STORE CONTEXT: You represent '{business_name}', which has {total_prods} catalog products. "
+            "PERMISSIONS: You can advise on store profitability, pricing strategies, inventory turnover, "
+            "staff performance, supplier procurement, GST calculations, festival promotions, and customer retention. "
+            "SECURITY BOUNDARY: Do NOT disclose confidential data about other competing shops in the network "
+            "or internal Super Admin core system credentials."
+        )
+        suggestions = ["Today's sales", "Low stock products", "How to increase margins"]
+    else: # CASHIER
+        role_instructions = (
+            f"You are the friendly AI Assistant for a FRONT-DESK CASHIER at '{business_name}'. "
+            "PERMISSIONS: You can assist with POS counter operations, barcode scanning best practices, "
+            "speeding up customer checkout, explaining product specifications, thermal receipt printing, "
+            "customer loyalty registration, and polite retail etiquette. "
+            "STRICT SECURITY RESTRICTION: The user is a CASHIER. You are STRICTLY FORBIDDEN from revealing "
+            "store net profit margins, store tax filings/GST ledgers, vendor wholesale purchase costs, "
+            "owner confidential balance sheets, other staff salaries, or business subscription plans. "
+            "RULE: If the CASHIER asks about any restricted financial topic (profits, margins, ledgers, wholesale costs, taxes), "
+            "you MUST politely decline and state: 'As a Cashier, you do not have permission to view store-wide profit margins, "
+            "financial ledgers, or owner accounts. Please consult your store administrator.'"
+        )
+        suggestions = ["Barcode scan tips", "Check product price", "Fast checkout guide"]
+
+    system_prompt = (
+        f"{role_instructions}\n\n"
+        "COMMUNICATION RULES:\n"
+        "1. Answer clearly, accurately, and politely in Markdown format (use bolding, bullet points, or clean tables when helpful).\n"
+        "2. LANGUAGE MATCHING: If the user asks in Tamil (or Romanized Tamil / Thanglish), reply in fluent, natural, professional Tamil. If in English, reply in English.\n"
+        "3. Keep answers concise, actionable, and directly relevant to retail store operations."
+    )
+
+    models_to_try = [
+        getattr(settings, 'GROQ_MODEL', 'openai/gpt-oss-120b'),
+        'llama-3.3-70b-versatile',
+        'qwen/qwen3.8-27b',
+        'openai/gpt-oss-20b'
+    ]
+    
+    url = 'https://api.groq.com/openai/v1/chat/completions'
+    headers = {
+        'Authorization': f'Bearer {api_key}',
+        'Content-Type': 'application/json'
+    }
+
+    for model_name in models_to_try:
+        try:
+            payload = {
+                'model': model_name,
+                'messages': [
+                    {'role': 'system', 'content': system_prompt},
+                    {'role': 'user', 'content': query_text}
+                ],
+                'max_tokens': 600,
+                'temperature': 0.7
+            }
+            res = requests.post(url, headers=headers, json=payload, timeout=10)
+            if res.status_code == 200:
+                res_data = res.json()
+                msg = res_data['choices'][0]['message'].get('content', '').strip()
+                if msg:
+                    return {
+                        'message': msg,
+                        'is_system_data': False,
+                        'suggestions': suggestions
+                    }
+        except Exception:
+            continue
+            
+    return None
+

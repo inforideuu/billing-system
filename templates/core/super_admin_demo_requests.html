@@ -18,10 +18,20 @@
                 Demo Requests <span class="inline-block">🧪</span>
             </h1>
             <p class="text-slate-600 mt-2 font-medium text-base max-w-xl">
-                Review, approve, or decline incoming trial requests. Approving a request creates the business and tenant user with a 3-day Premium subscription.
+                Review, approve, or decline incoming trial requests. Approving a request creates the business and tenant user with a {{ demo_trial_days }}-day Premium subscription.
             </p>
         </div>
-        <div class="flex gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+            <form method="POST" class="flex items-center gap-2 bg-white/90 border border-slate-200 px-3.5 py-2 rounded-xl shadow-sm">
+                {% csrf_token %}
+                <label for="demo_trial_days" class="text-xs font-bold text-slate-600 whitespace-nowrap">Demo Validity:</label>
+                <input type="number" id="demo_trial_days" name="demo_trial_days" value="{{ demo_trial_days }}" min="1" max="365" required
+                    class="w-16 px-2 py-1 text-xs font-bold rounded-lg border border-slate-200 text-slate-800 bg-slate-50 text-center focus:outline-none focus:border-indigo-500">
+                <span class="text-xs font-semibold text-slate-500">days</span>
+                <button type="submit" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold text-xs transition-colors">
+                    Save
+                </button>
+            </form>
             <a href="{% url 'super_admin_dashboard' %}" class="px-5 py-3 bg-white border border-slate-200 text-slate-700 rounded-xl font-bold flex items-center gap-2 hover:bg-slate-50 transition-all text-sm">
                 <i class="fas fa-store-alt text-indigo-500"></i> Business Register
             </a>
@@ -37,7 +47,7 @@
         </h3>
     </div>
     
-    <div class="overflow-x-auto w-full">
+    <div class="overflow-x-auto overflow-y-auto max-h-[380px] table-scroll w-full">
         <table class="w-full text-left border-collapse">
             <thead>
                 <tr class="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wider">
@@ -73,7 +83,7 @@
                     <td class="py-4 px-6">
                         <div class="flex items-center justify-center gap-2">
                             <a href="{% url 'approve_demo_request' req.id %}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-bold text-xs bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition-colors">
-                                <i class="fas fa-check"></i> Approve (3 Days)
+                                <i class="fas fa-check"></i> Approve ({{ demo_trial_days }} Days)
                             </a>
                             <a href="{% url 'reject_demo_request' req.id %}" onclick="return confirm('Are you sure you want to decline this demo request?')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-bold text-xs bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors">
                                 <i class="fas fa-times"></i> Decline
@@ -102,7 +112,7 @@
         </h3>
     </div>
     
-    <div class="overflow-x-auto w-full">
+    <div class="overflow-x-auto overflow-y-auto max-h-[380px] table-scroll w-full">
         <table class="w-full text-left border-collapse">
             <thead>
                 <tr class="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wider">

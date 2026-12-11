@@ -29,40 +29,57 @@
 <!-- Cashier Grid/Cards -->
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-slide-up delay-100">
     {% for staff in cashiers %}
-    <div class="glass-card rounded-2xl border border-slate-100 hover:border-rose-300 transition-all p-6 shadow-sm hover:shadow-md relative">
-        <div class="absolute top-4 right-4 text-xs font-bold px-2 py-1 bg-emerald-50 text-emerald-600 rounded-full flex items-center gap-1">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Active
-        </div>
-        
-        <div class="flex items-center gap-4">
-            <div class="w-14 h-14 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center text-2xl font-bold border border-rose-100 shadow-inner">
-                {{ staff.user.username|slice:":1"|upper }}
+    <div class="group glass-card min-w-0 rounded-3xl border border-slate-200/80 dark:border-slate-800 hover:border-rose-300 dark:hover:border-rose-700/70 shadow-lg hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 overflow-hidden relative flex flex-col justify-between">
+        <!-- Top Accent Bar -->
+        <div class="h-1.5 w-full bg-gradient-to-r from-rose-500 via-pink-500 to-orange-500"></div>
+
+        <div class="p-6">
+            <!-- Header Row -->
+            <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <div class="w-13 h-13 w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500 to-orange-500 text-white flex items-center justify-center text-xl font-black shadow-lg shadow-rose-500/25 shrink-0">
+                        {{ staff.user.username|slice:":1"|upper }}
+                    </div>
+                    <div class="min-w-0">
+                        <h3 class="font-extrabold text-lg text-slate-800 dark:text-slate-100 truncate" title="{{ staff.user.username }}">
+                            {{ staff.user.username }}
+                        </h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5" title="{{ staff.user.email|default:'No email set' }}">
+                            <i class="fas fa-envelope text-[10px] mr-1 opacity-60"></i>{{ staff.user.email|default:"No email set" }}
+                        </p>
+                    </div>
+                </div>
+
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/70 dark:border-emerald-800/60 shrink-0">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Active
+                </span>
             </div>
-            <div>
-                <h3 class="font-bold text-lg text-slate-800">{{ staff.user.username }}</h3>
-                <p class="text-xs text-slate-500">{{ staff.user.email }}</p>
+
+            <!-- Info Tiles -->
+            <div class="mt-6 grid grid-cols-2 gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+                <div class="bg-slate-50/90 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/50 rounded-2xl p-3 text-left">
+                    <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                        <i class="fas fa-user-tag mr-1 text-rose-400"></i> Role
+                    </span>
+                    <span class="block text-xs font-extrabold text-slate-700 dark:text-slate-200 mt-1">POS Cashier</span>
+                </div>
+                <div class="bg-slate-50/90 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/50 rounded-2xl p-3 text-left">
+                    <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                        <i class="fas fa-calendar-alt mr-1 text-indigo-400"></i> Joined
+                    </span>
+                    <span class="block text-xs font-extrabold text-slate-700 dark:text-slate-200 mt-1">{{ staff.user.date_joined|date:"M d, Y" }}</span>
+                </div>
             </div>
-        </div>
-        
-        <div class="mt-6 grid grid-cols-2 gap-2 pt-4 border-t border-slate-50 text-center">
-            <div class="bg-slate-50 rounded-xl py-2">
-                <span class="block text-[10px] font-bold text-slate-400 uppercase">Role</span>
-                <span class="text-xs font-bold text-slate-600">Cashier</span>
+
+            <!-- Action Buttons -->
+            <div class="mt-5 flex items-center gap-2 pt-4 border-t border-slate-100 dark:border-slate-800">
+                <a href="{% url 'edit_cashier' staff.id %}" class="flex-1 py-2.5 px-3.5 bg-slate-100 dark:bg-slate-800 hover:bg-indigo-600 hover:text-white dark:hover:bg-indigo-600 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all">
+                    <i class="fas fa-edit"></i> <span>Edit Account</span>
+                </a>
+                <a href="{% url 'delete_cashier' staff.id %}" onclick="return confirm('Are you sure you want to delete cashier account \'{{ staff.user.username|escapejs }}\'? This action cannot be undone.')" class="px-3.5 py-2.5 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-600 text-rose-600 dark:text-rose-400 hover:text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all" title="Delete Cashier">
+                    <i class="fas fa-trash-alt"></i>
+                </a>
             </div>
-            <div class="bg-slate-50 rounded-xl py-2">
-                <span class="block text-[10px] font-bold text-slate-400 uppercase">Joined</span>
-                <span class="text-xs font-bold text-slate-600">{{ staff.user.date_joined|date:"M d, Y" }}</span>
-            </div>
-        </div>
-        
-        <!-- Action Buttons -->
-        <div class="mt-4 flex gap-2 pt-3 border-t border-slate-100 justify-end">
-            <a href="{% url 'edit_cashier' staff.id %}" class="px-3 py-1.5 bg-slate-50 hover:bg-rose-50 text-slate-600 hover:text-rose-500 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all">
-                <i class="fas fa-edit"></i> Edit
-            </a>
-            <a href="{% url 'delete_cashier' staff.id %}" onclick="return confirm('Are you sure you want to delete cashier account \'{{ staff.user.username }}\'? This action cannot be undone.')" class="px-3 py-1.5 bg-slate-50 hover:bg-red-50 text-slate-600 hover:text-red-500 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all">
-                <i class="fas fa-trash-alt"></i> Delete
-            </a>
         </div>
     </div>
     {% empty %}

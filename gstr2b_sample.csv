@@ -1,0 +1,4 @@
+GSTIN,Supplier Name,Invoice Number,Invoice Date,Taxable Value,IGST,CGST,SGST,Invoice Value
+33ABCDE1234F1Z5,Chennai Cricket Wholesale,inv003,09-12-2026,3800.00,0.00,228.00,228.00,4256.00
+29AABCU9603R1ZM,Karnataka Sports Wholesale,PUR-9,08-12-2026,8700.00,1100.00,0.00,0.00,9800.00
+33AAACS9999A1Z1,Demo Unrecorded Supplier,BILL-999,10-12-2026,5000.00,0.00,450.00,450.00,5900.00

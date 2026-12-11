@@ -41,41 +41,64 @@
         </div>
 
         <!-- Camera Scanner Panel -->
-        <div id="scannerContainer" class="mb-4 hidden bg-slate-900 rounded-xl overflow-hidden relative border border-slate-800 shadow-lg animate-slide-up">
-            <div class="flex justify-between items-center p-3 bg-slate-800/50 text-white text-xs font-semibold border-b border-slate-700">
-                <span><i class="fas fa-video mr-1 text-red-400 animate-pulse"></i> Scan Product Barcode / QR</span>
-                <button id="stopCameraScanner" class="hover:text-red-400 transition-colors"><i class="fas fa-times"></i></button>
+        <div id="scannerContainer" class="mb-4 shrink-0 hidden bg-slate-900 rounded-xl overflow-hidden relative border border-slate-800 shadow-lg animate-slide-up">
+            <div class="flex justify-between items-center px-3 py-2.5 bg-slate-800/80 text-white text-xs font-semibold border-b border-slate-700">
+                <div class="flex items-center gap-2">
+                    <span><i class="fas fa-video mr-1 text-red-400 animate-pulse"></i> Scan Product Barcode / QR</span>
+                    <span id="scannerStateBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>
+                        Starting...
+                    </span>
+                </div>
+                <button id="stopCameraScanner" type="button" class="hover:text-red-400 transition-colors p-1" title="Close Scanner"><i class="fas fa-times"></i></button>
             </div>
-            <div id="reader" class="w-full bg-black min-h-[280px] md:min-h-[350px] overflow-hidden"></div>
+            <div class="relative bg-black w-full flex items-center justify-center p-2">
+                <div id="reader" class="w-full max-w-[340px] mx-auto min-h-[190px] overflow-hidden rounded-lg"></div>
+                <div id="scannerLaser" class="hidden pointer-events-none absolute left-1/2 -translate-x-1/2 w-[200px] h-0.5 bg-red-500 shadow-[0_0_8px_2px_rgba(239,68,68,0.8)] animate-scanner-line"></div>
+            </div>
+            <div id="scannerStatusText" class="px-3 py-2 bg-slate-950/90 text-[11px] text-slate-300 border-t border-slate-800 flex items-center justify-between gap-2">
+                <span><i class="fas fa-circle-info mr-1.5 text-slate-400"></i>Initializing camera...</span>
+            </div>
         </div>
 
         <div class="flex-1 overflow-y-auto pr-2 grid grid-cols-2 sm:grid-cols-3 gap-4" id="productGrid">
             {% for product in products %}
-            <div class="glass-card p-4 rounded-xl cursor-pointer group" onclick="addToCart({{ product.id }}, '{{ product.name }}', {% if product.is_dynamic_active %}{{ product.dynamic_price }}{% else %}{{ product.price }}{% endif %}, {{ product.gst_rate }}, {{ product.category.id|default:'null' }})">
-                <div class="w-full h-24 bg-slate-50 rounded-lg mb-3 flex items-center justify-center overflow-hidden text-3xl text-slate-400 group-hover:text-red-400 transition-colors">
+            <div class="glass-card p-4 rounded-xl group {% if product.item_type == 'PRODUCT' and product.available_stock <= 0 %}opacity-60 cursor-not-allowed{% else %}cursor-pointer{% endif %}" onclick="addToCart({{ product.id }}, '{{ product.name|escapejs }}', {{ product.display_price|default:product.price }}, {{ product.gst_rate }}, {{ product.category.id|default:'null' }})">
+                <div class="w-full h-24 bg-slate-50 rounded-lg mb-3 flex items-center justify-center overflow-hidden text-3xl text-slate-400 group-hover:text-red-400 transition-colors relative">
                     {% if product.image %}
                         <img src="{{ product.image.url }}" alt="{{ product.name }}" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300">
                     {% else %}
                         <i class="fas fa-box"></i>
                     {% endif %}
+                    {% if product.item_type == 'PRODUCT' and product.available_stock <= 0 %}
+                        <span class="absolute top-1.5 right-1.5 bg-rose-600 text-white text-[9px] font-bold px-2 py-0.5 rounded-full uppercase">Out of Stock</span>
+                    {% endif %}
                 </div>
-                <h4 class="font-medium text-sm truncate mb-1">{{ product.name }}</h4>
+                <h4 class="font-medium text-sm truncate mb-1" data-en-name="{{ product.name }}" data-ta-name="{{ product.name_ta|default:'' }}">{{ product.name }}</h4>
                 <div class="flex justify-between items-center mb-3">
                     <div>
                         {% if product.is_dynamic_active %}
                             <span class="text-[10px] line-through text-slate-400 block font-medium">₹{{ product.original_price }}</span>
                             <span class="text-indigo-600 font-extrabold text-sm flex items-center gap-0.5" title="{{ product.dynamic_reason }}">
-                                <i class="fas fa-bolt text-[10px]"></i> ₹{{ product.dynamic_price }}
+                                <i class="fas fa-bolt text-[10px]"></i> ₹{{ product.display_price|default:product.dynamic_price }}
                             </span>
                         {% else %}
-                            <span class="text-red-500 font-bold">₹{{ product.price }}</span>
+                            <span class="text-red-500 font-bold">₹{{ product.display_price|default:product.price }}</span>
                         {% endif %}
                     </div>
+                    {% if gst_enabled %}
                     <span class="text-[10px] text-slate-500 bg-slate-100 rounded px-1.5 py-0.5">{{ product.gst_rate }}% GST</span>
+                    {% endif %}
                 </div>
+                {% if product.item_type == 'PRODUCT' and product.available_stock <= 0 %}
+                <button disabled class="w-full py-2 bg-slate-100 border border-slate-200 rounded-lg text-[10px] font-bold text-slate-400 cursor-not-allowed uppercase tracking-wider">
+                    Out of Stock
+                </button>
+                {% else %}
                 <button class="w-full py-2 bg-slate-50 border border-slate-200 rounded-lg text-[10px] font-bold text-slate-600 group-hover:bg-red-500 group-hover:text-white group-hover:border-red-500 transition-all uppercase tracking-wider">
                     <i class="fas fa-plus mr-1"></i> Add to Cart
                 </button>
+                {% endif %}
             </div>
             {% endfor %}
             
@@ -88,16 +111,19 @@
     </div>
 
     <!-- Right Pane: Current Invoice / Cart -->
-    <div id="posCartPane" class="w-full lg:w-2/5 lg:flex glass-panel p-4 rounded-2xl flex flex-col h-auto min-h-[500px] lg:h-[calc(100vh-140px)] animate-slide-up delay-100 hidden">
+    <div id="posCartPane" class="w-full lg:w-2/5 lg:flex glass-panel p-4 rounded-2xl flex flex-col h-auto min-h-[500px] lg:h-[calc(100vh-140px)] overflow-y-auto animate-slide-up delay-100 hidden">
         
-        <div class="flex justify-between items-center mb-4">
-            <h3 class="font-semibold text-lg">Current Invoice</h3>
+        <div class="flex justify-between items-center mb-3 flex-shrink-0">
+            <div class="flex items-center gap-2">
+                <h3 class="font-semibold text-lg">Current Invoice</h3>
+                <span id="cartSummaryBadge" class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold">0 items (0 qty)</span>
+            </div>
             <button class="text-red-400 hover:text-red-300 text-sm" onclick="clearCart()"><i class="fas fa-trash mr-1"></i> Clear</button>
         </div>
 
         <!-- Customer Selection -->
-        <div class="mb-4 space-y-2">
-            <div class="grid grid-cols-2 gap-2">
+        <div class="mb-3 space-y-2 flex-shrink-0">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div class="relative">
                     <i class="fas fa-user absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-500"></i>
                     <input type="text" id="customerName" placeholder="Customer Name" 
@@ -109,22 +135,40 @@
                            class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pl-10 pr-4 text-sm text-slate-900 focus:outline-none focus:border-green-400 transition-colors">
                 </div>
             </div>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div class="relative">
                     <i class="fas fa-envelope absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-500"></i>
                     <input type="email" id="customerEmail" placeholder="Email" 
                            class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pl-10 pr-4 text-sm text-slate-900 focus:outline-none focus:border-blue-400 transition-colors">
                 </div>
+                {% if gst_enabled %}
                 <div class="relative">
                     <i class="fas fa-id-card absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-500"></i>
                     <input type="text" id="customerGstin" placeholder="GSTIN (B2B Only)" 
                            class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pl-10 pr-4 text-sm text-slate-900 focus:outline-none focus:border-orange-400 uppercase transition-colors">
                 </div>
+                {% else %}
+                <input type="hidden" id="customerGstin" value="">
+                {% endif %}
+            </div>
+            <div class="bg-slate-50/80 border border-slate-200 rounded-xl p-2 space-y-1.5">
+                <div class="grid grid-cols-2 gap-1.5">
+                    <input type="text" id="custAddrStreet" placeholder="Door No, Floor, Street"
+                           class="col-span-2 w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2.5 text-xs text-slate-900 focus:outline-none focus:border-red-400">
+                    <input type="text" id="custAddrArea" placeholder="Area / Locality"
+                           class="w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2.5 text-xs text-slate-900 focus:outline-none focus:border-red-400">
+                    <input type="text" id="custAddrCity" placeholder="City"
+                           class="w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2.5 text-xs text-slate-900 focus:outline-none focus:border-red-400">
+                    <input type="text" id="custAddrPin" placeholder="Pincode (e.g. 600 008)"
+                           class="w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2.5 text-xs text-slate-900 focus:outline-none focus:border-red-400">
+                    <input type="text" id="custAddrState" placeholder="State (e.g. Tamil Nadu)"
+                           class="w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2.5 text-xs text-slate-900 focus:outline-none focus:border-red-400">
+                </div>
             </div>
         </div>
 
         <!-- Cart Items -->
-        <div class="flex-1 overflow-y-auto pr-2 mb-4 space-y-2" id="cartItems">
+        <div class="flex-1 min-h-[200px] overflow-y-auto pr-2 mb-3 space-y-2" id="cartItems">
             <!-- Items injected by JS -->
             <div class="text-center text-slate-400 py-10" id="emptyCartMsg">
                 <i class="fas fa-shopping-basket text-4xl mb-2"></i>
@@ -138,18 +182,30 @@
                 <span class="text-slate-600">Subtotal:</span>
                 <span id="subTotal">₹0.00</span>
             </div>
-            <div class="flex justify-between text-sm mb-1 text-slate-500 pl-2 italic">
+            <div class="flex justify-between text-sm mb-1 text-slate-500 pl-2 italic {% if not gst_enabled %}hidden{% endif %}" id="cgstRow">
                 <span>- CGST (Central @ 50%):</span>
                 <span id="cgstTotal">₹0.00</span>
             </div>
-            <div class="flex justify-between text-sm mb-2 text-slate-500 pl-2 italic pb-1 border-b border-slate-100">
+            <div class="flex justify-between text-sm mb-2 text-slate-500 pl-2 italic pb-1 border-b border-slate-100 {% if not gst_enabled %}hidden{% endif %}" id="sgstRow">
                 <span>- SGST (State @ 50%):</span>
                 <span id="sgstTotal">₹0.00</span>
             </div>
-            <div class="flex justify-between text-sm mb-2 font-medium text-slate-700">
+            <div class="flex justify-between text-sm mb-2 text-purple-600 pl-2 italic pb-1 border-b border-purple-100 hidden" id="igstRow">
+                <span>- IGST (Inter-state @ 100%):</span>
+                <span id="igstTotal">₹0.00</span>
+            </div>
+            <div class="flex justify-between items-center text-sm mb-2 font-medium text-slate-700 {% if not gst_enabled %}hidden{% endif %}">
                 <span>Total GST Tax:</span>
                 <span id="gstTotal">₹0.00</span>
             </div>
+            {% if gst_enabled %}
+            <label class="flex items-center justify-between text-xs text-slate-600 bg-purple-50/70 border border-purple-100 rounded-lg px-2.5 py-1.5 mb-2 cursor-pointer hover:bg-purple-50 transition-colors">
+                <span class="font-semibold text-purple-800"><i class="fas fa-truck-fast mr-1 text-purple-600"></i> IGST (Optional Inter-state)</span>
+                <input type="checkbox" id="useIgstCheckbox" onchange="updateCartUI()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-500">
+            </label>
+            {% else %}
+            <input type="checkbox" id="useIgstCheckbox" class="hidden">
+            {% endif %}
             <div class="flex justify-between text-sm mb-2 font-bold text-red-500 bg-red-50 p-1 rounded hidden" id="discountRow">
                 <span>Festival Discount:</span>
                 <span id="discountTotal">-₹0.00</span>
@@ -164,14 +220,32 @@
                     <input type="checkbox" id="sendWhatsapp" class="rounded border-slate-200 bg-slate-50 text-green-500 focus:ring-green-500" checked>
                     <span><i class="fab fa-whatsapp text-green-400 mr-1"></i> Send Invoice via WhatsApp</span>
                 </label>
+                <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2">
+                    <span class="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+                        <i class="fas fa-language text-indigo-500"></i> Invoice / Quote Language
+                    </span>
+                    <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200" role="group">
+                        <button type="button" id="docLangEnBtn" onclick="setDocLanguage('EN')" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition-all bg-white text-slate-900 shadow-xs">English</button>
+                        <button type="button" id="docLangTaBtn" onclick="setDocLanguage('TA')" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition-all text-slate-500 hover:text-slate-800">தமிழ்</button>
+                    </div>
+                    <input type="hidden" id="docLanguage" value="EN">
+                </div>
             </div>
             
-            <div class="grid grid-cols-2 gap-2 mt-4">
-                <button class="glass-btn py-3 rounded-xl flex items-center justify-center hover:bg-slate-100 transition-colors" onclick="processPayment('CASH')">
-                    <i class="fas fa-money-bill-wave mr-2 text-green-400"></i> Cash
+            <div class="grid grid-cols-3 gap-2 mt-4">
+                <button class="glass-btn py-3 rounded-xl flex items-center justify-center hover:bg-slate-100 transition-colors text-xs sm:text-sm font-semibold" onclick="processPayment('CASH')">
+                    <i class="fas fa-money-bill-wave mr-1.5 text-green-500"></i> Cash
                 </button>
-                <button class="glass-btn py-3 rounded-xl flex items-center justify-center hover:bg-slate-100 transition-colors" onclick="processPayment('UPI')">
-                    <i class="fas fa-qrcode mr-2 text-red-400"></i> UPI/Card
+                <button class="glass-btn py-3 rounded-xl flex items-center justify-center hover:bg-slate-100 transition-colors text-xs sm:text-sm font-semibold" onclick="processPayment('UPI')">
+                    <i class="fas fa-qrcode mr-1.5 text-red-500"></i> UPI
+                </button>
+                <button class="glass-btn py-3 rounded-xl flex items-center justify-center hover:bg-slate-100 transition-colors text-xs sm:text-sm font-semibold" onclick="processPayment('CARD')">
+                    <i class="fas fa-credit-card mr-1.5 text-indigo-500"></i> Card
+                </button>
+            </div>
+            <div class="mt-2">
+                <button id="createQuotationBtn" type="button" onclick="openQuotationModal()" class="w-full py-2.5 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors">
+                    <i class="fas fa-file-signature"></i> Create Quotation
                 </button>
             </div>
         </div>
@@ -179,14 +253,97 @@
     </div>
 
 </div>
+
+<!-- Quotation Valid Until Modal (opens only when Create Quotation is clicked) -->
+<div id="quotationValidUntilModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-6 shadow-2xl border border-slate-100">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-extrabold text-slate-800 flex items-center gap-2">
+                <i class="fas fa-file-signature text-indigo-600"></i> Quotation Validity
+            </h3>
+            <button type="button" onclick="closeQuotationModal()" class="w-8 h-8 rounded-full text-slate-400 hover:bg-slate-100 flex items-center justify-center">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="mb-5">
+            <label for="quotationValidUntil" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Valid Until</label>
+            <input type="date" id="quotationValidUntil" class="w-full border border-indigo-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            <p class="text-[11px] text-slate-400 mt-1.5">Select the expiry date for this quotation.</p>
+        </div>
+        <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeQuotationModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">Cancel</button>
+            <button id="confirmQuotationBtn" type="button" onclick="createQuotation(event)" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm">
+                Create Quotation
+            </button>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
+<style>
+@keyframes scannerLineMove {
+    0%, 100% { top: 28%; opacity: 0.85; }
+    50% { top: 72%; opacity: 1; }
+}
+.animate-scanner-line {
+    animation: scannerLineMove 2s ease-in-out infinite;
+}
+#reader video {
+    width: 100% !important;
+    height: auto !important;
+    border-radius: 0.5rem;
+}
+</style>
 <!-- HTML5-QRCode Scanner library -->
 <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
 
 <script>
+    const IS_GST_ENABLED = {{ gst_enabled|yesno:"true,false" }};
     let cart = [];
+
+    function composePosBuyerAddress() {
+        const street = (document.getElementById('custAddrStreet')?.value || '').trim().replace(/,\s*$/, '');
+        const area = (document.getElementById('custAddrArea')?.value || '').trim().replace(/,\s*$/, '');
+        const city = (document.getElementById('custAddrCity')?.value || '').trim().replace(/,\s*$/, '');
+        const pin = (document.getElementById('custAddrPin')?.value || '').trim();
+        const state = (document.getElementById('custAddrState')?.value || '').trim().replace(/\.$/, '');
+
+        const line1 = street ? `${street},` : '';
+        let cityPin = city;
+        if (pin) cityPin = cityPin ? `${cityPin} - ${pin}` : pin;
+        const line2Parts = [area, cityPin, state].filter(Boolean);
+        const line2 = line2Parts.length ? `${line2Parts.join(', ')}.` : '';
+        return [line1, line2].filter(Boolean).join('\n');
+    }
+
+    function setDocLanguage(lang) {
+        const val = lang === 'TA' ? 'TA' : 'EN';
+        const input = document.getElementById('docLanguage');
+        const enBtn = document.getElementById('docLangEnBtn');
+        const taBtn = document.getElementById('docLangTaBtn');
+        if (input) input.value = val;
+        if (enBtn && taBtn) {
+            if (val === 'TA') {
+                taBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold transition-all bg-indigo-600 text-white shadow-xs';
+                enBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold transition-all text-slate-500 hover:text-slate-800';
+            } else {
+                enBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold transition-all bg-white text-slate-900 shadow-xs';
+                taBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold transition-all text-slate-500 hover:text-slate-800';
+            }
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const storedLang = localStorage.getItem('posLang') || 'EN';
+        setDocLanguage(storedLang);
+        const validInput = document.getElementById('quotationValidUntil');
+        if (validInput && !validInput.value) {
+            const d = new Date();
+            d.setDate(d.getDate() + 15);
+            validInput.value = d.toISOString().split('T')[0];
+        }
+    });
     let lastAddedId = null; // Tracks recently added item ID for pulsing animation
 
     // Enhanced Product Map for faster lookups by SKU, ID, or Barcode
@@ -196,10 +353,15 @@
         const pData = {
             id: {{ product.id }},
             name: "{{ product.name|escapejs }}",
+            nameTa: "{{ product.name_ta|default:''|escapejs }}",
             sku: "{{ product.sku|escapejs }}",
-            price: parseFloat("{% if product.is_dynamic_active %}{{ product.dynamic_price }}{% else %}{{ product.price }}{% endif %}"),
+            price: parseFloat("{{ product.display_price|default:product.price }}"),
             gstRate: parseFloat("{{ product.gst_rate }}"),
-            categoryId: {{ product.category.id|default:"null" }}
+            categoryId: {{ product.category.id|default:"null" }},
+            unit: "{{ product.unit|default:'pcs'|escapejs }}",
+            itemType: "{{ product.item_type|default:'PRODUCT' }}",
+            availableStock: {% if product.item_type == 'PRODUCT' %}{{ product.available_stock|default:0 }}{% else %}null{% endif %},
+            batches: {{ product.fifo_batches_json|default:"[]"|safe }}
         };
         
         // Map by ID
@@ -237,16 +399,32 @@
     }
 
     function addToCart(id, name, price, gstRate, categoryId = null) {
+        const pInfo = productMap["ID_" + id];
+        const nameTa = pInfo ? (pInfo.nameTa || '') : '';
+        const toastName = (typeof currentLang !== 'undefined' && currentLang === 'TA' && nameTa) ? nameTa : name;
+        const maxStock = (pInfo && pInfo.itemType === 'PRODUCT' && pInfo.availableStock !== null) ? pInfo.availableStock : null;
+
+        if (maxStock !== null && maxStock <= 0) {
+            showToast(`${toastName} is out of stock!`, 'error');
+            return;
+        }
+
         const existing = cart.find(item => item.id === id);
         if (existing) {
-            existing.qty += 1;
+            const nextQ = Math.round((existing.qty + 1) * 1000) / 1000;
+            if (maxStock !== null && nextQ > maxStock) {
+                showToast(`Only ${maxStock} ${pInfo?.unit || 'units'} of ${toastName} available in stock!`, 'error');
+                return;
+            }
+            existing.qty = nextQ;
         } else {
-            cart.push({ id, name, price, gstRate, categoryId, qty: 1 });
+            const initQty = (maxStock !== null && maxStock < 1) ? maxStock : 1;
+            cart.push({ id, name, nameTa, price, gstRate, categoryId, unit: pInfo ? (pInfo.unit || 'pcs') : 'pcs', qty: initQty });
         }
         
         lastAddedId = id; // Flag for highlight pulse animation
         updateCartUI();
-        showToast(`Added ${name} to cart`, 'success');
+        showToast(`Added ${toastName} to cart`, 'success');
     }
 
     function handleScanSuccess(decodedText) {
@@ -269,15 +447,24 @@
         if (product) {
             playBeep();
             addToCart(product.id, product.name, product.price, product.gstRate, product.categoryId);
+            return { found: true, product, input };
         } else {
             showToast(`Product "${input}" not found! Try searching by name in the left panel.`, 'error');
+            return { found: false, product: null, input };
         }
     }
 
     function updateQty(id, change) {
         const item = cart.find(i => i.id === id);
         if (item) {
-            item.qty += change;
+            const pInfo = productMap["ID_" + id];
+            const maxStock = (pInfo && pInfo.itemType === 'PRODUCT' && pInfo.availableStock !== null) ? pInfo.availableStock : null;
+            const nextQty = Math.round((item.qty + change) * 1000) / 1000;
+            if (change > 0 && maxStock !== null && nextQty > maxStock) {
+                showToast(`Only ${maxStock} ${item.unit || 'units'} of ${item.name} available in stock!`, 'error');
+                return;
+            }
+            item.qty = nextQty;
             if (item.qty <= 0) {
                 cart = cart.filter(i => i.id !== id);
             }
@@ -288,9 +475,16 @@
     function setQty(id, newQty) {
         const item = cart.find(i => i.id === id);
         if (item) {
-            const parsed = parseInt(newQty);
+            const pInfo = productMap["ID_" + id];
+            const maxStock = (pInfo && pInfo.itemType === 'PRODUCT' && pInfo.availableStock !== null) ? pInfo.availableStock : null;
+            const parsed = Math.round(parseFloat(newQty) * 1000) / 1000;
             if (!isNaN(parsed) && parsed > 0) {
-                item.qty = parsed;
+                if (maxStock !== null && parsed > maxStock) {
+                    item.qty = maxStock > 0 ? maxStock : 1;
+                    showToast(`Only ${maxStock} ${item.unit || 'units'} of ${item.name} available in stock!`, 'error');
+                } else {
+                    item.qty = parsed;
+                }
             } else if (parsed <= 0) {
                 removeFromCart(id);
             }
@@ -357,24 +551,75 @@
                             currentDiscount = offer.discount_value;
                         }
 
-                        if (currentDiscount > bestDiscount) {
+                        if (!itemOffer || offer.priority > itemOffer.priority || (offer.priority === itemOffer.priority && currentDiscount > bestDiscount)) {
                             bestDiscount = currentDiscount;
                             itemOffer = offer;
                         }
                     }
                 });
 
-                const finalPrice = Math.max(0, item.price - bestDiscount);
-                item.finalPrice = finalPrice; // Store for backend
-                item.discount = bestDiscount;
+                const pInfo = productMap["ID_" + item.id];
+                const batches = (pInfo && pInfo.batches && pInfo.batches.length) ? pInfo.batches : null;
 
-                const itemTotal = item.price * item.qty;
-                const itemFinalTotal = finalPrice * item.qty;
-                const itemGst = itemFinalTotal * (item.gstRate / 100);
+                let itemTotal = 0;
+                let itemFinalTotal = 0;
+                let itemDiscountTotal = 0;
+                let batchBreakdownHtml = '';
+                let displayUnitPrice = item.price;
+                let displayFinalPrice = item.price;
+                let avgDiscountPerUnit = 0;
+
+                if (batches) {
+                    let qtyLeft = item.qty;
+                    const slices = [];
+                    for (const b of batches) {
+                        if (qtyLeft <= 0) break;
+                        const take = Math.min(qtyLeft, b.qty);
+                        if (take > 0) {
+                            slices.push({ qty: take, price: b.price, batch: b.batch_number });
+                            qtyLeft -= take;
+                        }
+                    }
+                    if (qtyLeft > 0) {
+                        slices.push({ qty: qtyLeft, price: item.price, batch: null });
+                    }
+                    slices.forEach(s => {
+                        let sDisc = 0;
+                        if (itemOffer) {
+                            sDisc = (itemOffer.discount_type === 'PERCENTAGE')
+                                ? s.price * (itemOffer.discount_value / 100)
+                                : itemOffer.discount_value;
+                        }
+                        const sFinal = Math.max(0, s.price - sDisc);
+                        itemTotal += s.price * s.qty;
+                        itemFinalTotal += sFinal * s.qty;
+                        itemDiscountTotal += Math.min(s.price, sDisc) * s.qty;
+                    });
+                    displayUnitPrice = itemTotal / item.qty;
+                    displayFinalPrice = itemFinalTotal / item.qty;
+                    avgDiscountPerUnit = itemDiscountTotal / item.qty;
+                    item.finalPrice = displayFinalPrice;
+                    item.discount = avgDiscountPerUnit;
+                    if (slices.length > 1 || slices[0].price !== item.price) {
+                        batchBreakdownHtml = `<div class="text-[10px] text-indigo-600 font-medium mt-0.5">${slices.map(s => `${s.qty} × ₹${s.price.toFixed(2)}`).join(' + ')}</div>`;
+                    }
+                } else {
+                    const finalPrice = Math.max(0, item.price - bestDiscount);
+                    item.finalPrice = finalPrice; // Store for backend
+                    item.discount = bestDiscount;
+                    displayUnitPrice = item.price;
+                    displayFinalPrice = finalPrice;
+                    avgDiscountPerUnit = bestDiscount;
+                    itemTotal = item.price * item.qty;
+                    itemFinalTotal = finalPrice * item.qty;
+                    itemDiscountTotal = bestDiscount * item.qty;
+                }
+
+                const itemGst = IS_GST_ENABLED ? (itemFinalTotal * (item.gstRate / 100)) : 0;
                 
                 subTotal += itemTotal;
                 gstTotal += itemGst;
-                totalDiscount += (bestDiscount * item.qty);
+                totalDiscount += itemDiscountTotal;
                 
                 if (itemOffer && (!appliedOffer || itemOffer.priority > appliedOffer.priority)) {
                     appliedOffer = itemOffer;
@@ -383,18 +628,20 @@
                 const row = document.createElement('div');
                 const shouldHighlight = item.id === lastAddedId;
                 row.className = `flex flex-col bg-slate-50 p-3 rounded-lg border border-slate-100 hover:border-slate-200 transition-colors ${shouldHighlight ? 'animate-highlight-row' : ''}`;
+                const displayItemName = (typeof currentLang !== 'undefined' && currentLang === 'TA' && item.nameTa) ? item.nameTa : item.name;
                 row.innerHTML = `
                     <div class="flex justify-between items-center">
                         <div class="flex-1">
-                            <p class="text-sm font-medium truncate w-32">${item.name}</p>
+                            <p class="text-sm font-medium truncate w-32" data-en-name="${item.name}" data-ta-name="${item.nameTa || ''}">${displayItemName}</p>
                             <div class="flex items-center gap-2">
-                                <span class="text-xs ${bestDiscount > 0 ? 'line-through text-slate-400' : 'text-slate-500'}">₹${item.price.toFixed(2)}</span>
-                                ${bestDiscount > 0 ? `<span class="text-xs font-bold text-red-500">₹${finalPrice.toFixed(2)}</span>` : ''}
+                                <span class="text-xs ${avgDiscountPerUnit > 0 ? 'line-through text-slate-400' : 'text-slate-500'}">₹${displayUnitPrice.toFixed(2)}/${item.unit || 'pcs'}</span>
+                                ${avgDiscountPerUnit > 0 ? `<span class="text-xs font-bold text-red-500">₹${displayFinalPrice.toFixed(2)}</span>` : ''}
                             </div>
+                            ${batchBreakdownHtml}
                         </div>
                         <div class="flex items-center space-x-1 bg-white border border-slate-300 rounded-xl px-1.5 py-1 shadow-sm">
                             <button onclick="updateQty(${item.id}, -1)" class="w-9 h-9 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-red-500 hover:text-white font-bold transition-all text-slate-600">-</button>
-                            <input type="number" value="${item.qty}" min="1" onchange="setQty(${item.id}, this.value)" class="w-12 h-9 text-center bg-transparent border-none focus:outline-none text-sm font-bold text-slate-800 appearance-none m-0" style="-moz-appearance: textfield;">
+                            <input type="number" step="any" min="0.001" value="${item.qty}" onchange="setQty(${item.id}, this.value)" class="w-14 h-9 text-center bg-transparent border-none focus:outline-none text-sm font-bold text-slate-800 appearance-none m-0" style="-moz-appearance: textfield;">
                             <button onclick="updateQty(${item.id}, 1)" class="w-9 h-9 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-green-500 hover:text-white font-bold transition-all text-slate-600">+</button>
                         </div>
                         <div class="text-right ml-4 min-w-[80px]">
@@ -415,11 +662,24 @@
 
         const grandTotal = (subTotal - totalDiscount) + gstTotal;
         const halfGst = gstTotal / 2;
+        const isIgst = IS_GST_ENABLED && document.getElementById('useIgstCheckbox') && document.getElementById('useIgstCheckbox').checked;
 
         document.getElementById('subTotal').innerText = `₹${subTotal.toFixed(2)}`;
         document.getElementById('gstTotal').innerText = `₹${gstTotal.toFixed(2)}`;
-        document.getElementById('cgstTotal').innerText = `₹${halfGst.toFixed(2)}`;
-        document.getElementById('sgstTotal').innerText = `₹${halfGst.toFixed(2)}`;
+        if (isIgst) {
+            document.getElementById('cgstRow').classList.add('hidden');
+            document.getElementById('sgstRow').classList.add('hidden');
+            document.getElementById('igstRow').classList.remove('hidden');
+            document.getElementById('igstTotal').innerText = `₹${gstTotal.toFixed(2)}`;
+        } else {
+            if (IS_GST_ENABLED) {
+                document.getElementById('cgstRow').classList.remove('hidden');
+                document.getElementById('sgstRow').classList.remove('hidden');
+            }
+            document.getElementById('igstRow').classList.add('hidden');
+            document.getElementById('cgstTotal').innerText = `₹${halfGst.toFixed(2)}`;
+            document.getElementById('sgstTotal').innerText = `₹${halfGst.toFixed(2)}`;
+        }
         document.getElementById('grandTotal').innerText = `₹${grandTotal.toFixed(2)}`;
 
         const discountRow = document.getElementById('discountRow');
@@ -439,8 +699,12 @@
             delete offerLabel.dataset.offerName;
         }
 
-        // Update mobile cart count badge
+        // Update cart item/qty summary badges
         const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
+        const summaryBadge = document.getElementById('cartSummaryBadge');
+        if (summaryBadge) {
+            summaryBadge.textContent = `${cart.length} item${cart.length === 1 ? '' : 's'} (${totalQty} qty)`;
+        }
         const mobileCartCount = document.getElementById('mobileCartCount');
         if (mobileCartCount) {
             mobileCartCount.innerText = totalQty;
@@ -461,25 +725,31 @@
         const customerName = document.getElementById('customerName').value || 'Walk-in Customer';
         const customerPhone = document.getElementById('customerPhone').value;
         const customerEmail = document.getElementById('customerEmail').value;
+        const customerAddress = composePosBuyerAddress();
         const customerGstin = document.getElementById('customerGstin').value;
         const subTotal = parseFloat(document.getElementById('subTotal').innerText.replace('₹',''));
         const gstTotal = parseFloat(document.getElementById('gstTotal').innerText.replace('₹',''));
         const grandTotal = parseFloat(document.getElementById('grandTotal').innerText.replace('₹',''));
         const discountTotal = parseFloat(document.getElementById('discountTotal').innerText.replace('-₹','') || 0);
         const appliedOfferName = document.getElementById('appliedOfferName').dataset.offerName || '';
+        const isIgst = !!(document.getElementById('useIgstCheckbox') && document.getElementById('useIgstCheckbox').checked);
+        const docLanguage = (document.getElementById('docLanguage')?.value === 'TA') ? 'TA' : 'EN';
 
         const data = {
             cart: cart,
             customerName: customerName,
             customerPhone: customerPhone,
             customerEmail: customerEmail,
+            customerAddress: customerAddress,
             customerGstin: customerGstin,
             paymentMethod: method,
             subTotal: subTotal,
             gstTotal: gstTotal,
             grandTotal: grandTotal,
             discountTotal: discountTotal,
-            appliedOfferName: appliedOfferName
+            appliedOfferName: appliedOfferName,
+            isIgst: isIgst,
+            language: docLanguage
         };
 
         fetch('/billing/process/', {
@@ -522,6 +792,88 @@
         });
     }
 
+    function openQuotationModal() {
+        if (cart.length === 0) {
+            showToast('Cart is empty! Add items to create a quotation.', 'error');
+            return;
+        }
+        const validInput = document.getElementById('quotationValidUntil');
+        if (validInput && !validInput.value) {
+            const d = new Date();
+            d.setDate(d.getDate() + 15);
+            validInput.value = d.toISOString().split('T')[0];
+        }
+        const modal = document.getElementById('quotationValidUntilModal');
+        if (modal) {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+    }
+
+    function closeQuotationModal() {
+        const modal = document.getElementById('quotationValidUntilModal');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+    }
+
+    function createQuotation(e) {
+        if (cart.length === 0) {
+            showToast('Cart is empty! Add items to create a quotation.', 'error');
+            return;
+        }
+        const btn = e ? e.currentTarget : document.getElementById('confirmQuotationBtn');
+        const originalHtml = btn.innerHTML;
+        btn.innerHTML = `<i class="fas fa-spinner fa-spin mr-2"></i> Saving Quotation...`;
+        btn.disabled = true;
+
+        const payload = {
+            cart: cart,
+            customerName: document.getElementById('customerName').value || 'Walk-in Customer',
+            customerPhone: document.getElementById('customerPhone').value,
+            customerEmail: document.getElementById('customerEmail').value,
+            customerAddress: composePosBuyerAddress(),
+            customerGstin: document.getElementById('customerGstin').value,
+            subTotal: parseFloat(document.getElementById('subTotal').innerText.replace('₹','')),
+            gstTotal: parseFloat(document.getElementById('gstTotal').innerText.replace('₹','')),
+            grandTotal: parseFloat(document.getElementById('grandTotal').innerText.replace('₹','')),
+            discountTotal: parseFloat(document.getElementById('discountTotal').innerText.replace('-₹','') || 0),
+            appliedOfferName: document.getElementById('appliedOfferName').dataset.offerName || '',
+            isIgst: !!(document.getElementById('useIgstCheckbox') && document.getElementById('useIgstCheckbox').checked),
+            language: (document.getElementById('docLanguage')?.value === 'TA') ? 'TA' : 'EN',
+            validUntil: document.getElementById('quotationValidUntil')?.value || '',
+        };
+
+        fetch('/billing/quotations/create/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify(payload)
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'success') {
+                showToast(`Quotation #QTN-${data.quotation_id} created!`, 'success');
+                cart = [];
+                updateCartUI();
+                window.location.href = `/billing/quotation/${data.quotation_id}/`;
+            } else {
+                showToast('Error: ' + data.message, 'error');
+                btn.innerHTML = originalHtml;
+                btn.disabled = false;
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            showToast('Network error occurred', 'error');
+            btn.innerHTML = originalHtml;
+            btn.disabled = false;
+        });
+    }
+
     // Hardware Barcode Scanner & Manual Keypress Event
     const barcodeInput = document.getElementById('barcodeInput');
     if (barcodeInput) {
@@ -539,13 +891,44 @@
 
     // Camera QR/Barcode Scanner Toggle
     let html5QrCode = null;
+    let isScannerRunning = false;
     const startBtn = document.getElementById('startCameraScanner');
     const stopBtn = document.getElementById('stopCameraScanner');
     const scannerContainer = document.getElementById('scannerContainer');
+    const scannerStateBadge = document.getElementById('scannerStateBadge');
+    const scannerStatusText = document.getElementById('scannerStatusText');
+    const scannerLaser = document.getElementById('scannerLaser');
+
+    function setScannerUIState(mode, message) {
+        if (!scannerStateBadge || !scannerStatusText || !scannerLaser) return;
+        if (mode === 'starting') {
+            scannerStateBadge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
+            scannerStateBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span> Starting...';
+            scannerStatusText.innerHTML = `<span class="text-slate-300"><i class="fas fa-spinner fa-spin mr-1.5 text-amber-400"></i>${message || 'Initializing camera...'}</span>`;
+            scannerLaser.classList.add('hidden');
+        } else if (mode === 'scanning') {
+            scannerStateBadge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+            scannerStateBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Scanning Live';
+            scannerStatusText.innerHTML = `<span class="text-emerald-300"><i class="fas fa-qrcode mr-1.5"></i>${message || 'Point camera at a barcode or QR code (SKU / ID) — scanning live...'}</span>`;
+            scannerLaser.classList.remove('hidden');
+        } else if (mode === 'matched') {
+            scannerStateBadge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/30 text-emerald-200 border border-emerald-400/40';
+            scannerStateBadge.innerHTML = '<i class="fas fa-check text-[9px]"></i> Matched';
+            scannerStatusText.innerHTML = `<span class="text-emerald-300 font-medium"><i class="fas fa-check-circle mr-1.5"></i>${message}</span>`;
+            scannerLaser.classList.add('hidden');
+        } else if (mode === 'not_found') {
+            scannerStateBadge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500/20 text-red-300 border border-red-500/30';
+            scannerStateBadge.innerHTML = '<i class="fas fa-exclamation-triangle text-[9px]"></i> Not Found';
+            scannerStatusText.innerHTML = `<span class="text-amber-300 font-medium"><i class="fas fa-exclamation-circle mr-1.5"></i>${message}</span>`;
+            scannerLaser.classList.add('hidden');
+        }
+    }
 
     if (startBtn && stopBtn) {
         startBtn.addEventListener('click', function() {
+            if (isScannerRunning) return;
             scannerContainer.classList.remove('hidden');
+            setScannerUIState('starting', 'Starting camera... Allow camera permission if prompted.');
             if (!html5QrCode) {
                 html5QrCode = new Html5Qrcode("reader");
             }
@@ -554,34 +937,39 @@
                 fps: 15, 
                 qrbox: (viewfinderWidth, viewfinderHeight) => {
                     const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-                    // Use 70% of the smaller edge for a clean square viewfinder
-                    const size = Math.floor(minEdge * 0.7);
-                    // Ensure it's at least 200px but doesn't overflow the container
-                    const boundedSize = Math.max(200, Math.min(size, viewfinderWidth - 40, viewfinderHeight - 40));
+                    const boundedSize = Math.max(140, Math.min(Math.floor(minEdge * 0.7), viewfinderWidth - 24, viewfinderHeight - 24));
                     return { width: boundedSize, height: boundedSize };
                 } 
             };
             
             html5QrCode.start(
-                { facingMode: "environment" }, // uses the back/main camera
+                { facingMode: "environment" },
                 config,
                 (decodedText, decodedResult) => {
-                    // Scanned Successfully
-                    handleScanSuccess(decodedText);
+                    const res = handleScanSuccess(decodedText);
+                    if (res && res.found) {
+                        setScannerUIState('matched', `Scanned "${res.input}" — Added ${res.product.name} to cart.`);
+                    } else if (res) {
+                        setScannerUIState('not_found', `Scanned "${res.input}" — No matching product SKU/ID found.`);
+                    }
                     
                     // Briefly pause scanning to prevent rapid firing for the same item
                     html5QrCode.pause();
                     setTimeout(() => {
-                        // Only resume if scanner is still open/active
-                        if (html5QrCode && !scannerContainer.classList.contains('hidden')) {
+                        if (html5QrCode && isScannerRunning && !scannerContainer.classList.contains('hidden')) {
                             html5QrCode.resume();
+                            setScannerUIState('scanning');
                         }
                     }, 1500);
                 },
                 (errorMessage) => {
-                    // Suppress scan match logs
+                    // Suppress per-frame no-match logs
                 }
-            ).catch(err => {
+            ).then(() => {
+                isScannerRunning = true;
+                setScannerUIState('scanning');
+            }).catch(err => {
+                isScannerRunning = false;
                 console.error("Error starting Camera scanner: ", err);
                 showToast("Cannot open camera. Ensure permissions are allowed.", "error");
                 scannerContainer.classList.add('hidden');
@@ -589,14 +977,20 @@
         });
 
         stopBtn.addEventListener('click', function() {
-            if (html5QrCode) {
+            if (html5QrCode && isScannerRunning) {
                 html5QrCode.stop().then(() => {
+                    isScannerRunning = false;
+                    scannerLaser.classList.add('hidden');
                     scannerContainer.classList.add('hidden');
                 }).catch(err => {
+                    isScannerRunning = false;
                     console.error("Error stopping Camera scanner: ", err);
+                    scannerLaser.classList.add('hidden');
                     scannerContainer.classList.add('hidden');
                 });
             } else {
+                isScannerRunning = false;
+                scannerLaser.classList.add('hidden');
                 scannerContainer.classList.add('hidden');
             }
         });

@@ -1,0 +1,423 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Quotation #{{ quotation.id }} | {{ quotation.business.name|default:"Zenelait Infotech" }}{% endblock %}
+{% block page_title %}Quotation{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto animate-slide-up">
+    <!-- Actions Card -->
+    <div class="glass-panel p-4 mb-6 rounded-2xl flex flex-wrap justify-between items-center gap-3 no-print">
+        <div class="flex items-center gap-2">
+            <a href="{% url 'quotation_list' %}"
+                class="px-4 py-2 rounded-xl text-slate-600 hover:text-slate-900 flex items-center gap-2 hover:bg-slate-100 transition-colors text-sm font-medium">
+                <i class="fas fa-arrow-left"></i> All Quotations
+            </a>
+            <a href="{% url 'pos_billing' %}"
+                class="px-3 py-2 rounded-xl text-slate-500 hover:text-slate-900 flex items-center gap-1.5 hover:bg-slate-100 transition-colors text-xs font-medium">
+                <i class="fas fa-cash-register"></i> POS
+            </a>
+        </div>
+        <div class="flex flex-wrap gap-2.5">
+            {% if quotation.status != 'CONVERTED' %}
+            <form method="POST" action="{% url 'update_quotation_validity' quotation.id %}" class="inline flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1">
+                {% csrf_token %}
+                <span class="text-[10px] font-bold text-slate-500 uppercase">Valid Until</span>
+                <input type="date" name="valid_until" value="{{ quotation.valid_until|date:'Y-m-d' }}" required class="text-xs font-semibold text-slate-700 bg-transparent focus:outline-none">
+                <button type="submit" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition-colors">Save</button>
+            </form>
+            <form method="POST" action="{% url 'convert_quotation_to_invoice' quotation.id %}" class="inline flex items-center gap-2">
+                {% csrf_token %}
+                <select name="payment_method" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none">
+                    <option value="CASH">Cash</option>
+                    <option value="UPI">UPI</option>
+                    <option value="CARD">Card</option>
+                </select>
+                <button type="submit" onclick="return confirm('Convert this quotation into a PAID invoice and deduct stock?')"
+                    class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors">
+                    <i class="fas fa-file-invoice"></i> Convert to Invoice
+                </button>
+            </form>
+            {% elif quotation.converted_invoice %}
+            <a href="{% url 'view_invoice' quotation.converted_invoice.id %}"
+                class="px-4 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center gap-1.5">
+                <i class="fas fa-check-circle"></i> View Invoice #INV-{{ quotation.converted_invoice.id }}
+            </a>
+            {% endif %}
+            <button onclick="downloadQuotationAsImage()"
+                class="glass-btn px-4 py-2 rounded-xl flex items-center gap-2 text-slate-700 hover:scale-105 transition-transform text-xs font-bold">
+                <i class="fas fa-image text-indigo-600"></i> Download Image
+            </button>
+            <button onclick="window.print()"
+                class="glass-btn px-4 py-2 rounded-xl flex items-center gap-2 text-slate-700 hover:scale-105 transition-transform text-xs font-bold">
+                <i class="fas fa-print text-indigo-600"></i> Print Quotation
+            </button>
+        </div>
+    </div>
+
+    <!-- Quotation Sheet (Royal Indigo & Sapphire Blue Theme — Distinct from GST Crimson/Gold & Non-GST Emerald/Teal) -->
+    <style>
+        #quotation-card,
+        #quotation-card *:not(.fas):not(.far):not(.fab):not(.fa) {
+            font-family: "Times New Roman", "Latha", "Noto Sans Tamil", Times, serif !important;
+        }
+        @media print {
+            @page {
+                size: A4;
+                margin: 8mm;
+            }
+            #quotation-card, #quotation-card * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                animation: none !important;
+            }
+            .animate-slide-up {
+                animation: none !important;
+                transform: none !important;
+            }
+            #quotation-card .doc-body-wrap {
+                padding: 16px 20px 28px 20px !important;
+            }
+            #quotation-card .doc-header-row {
+                display: flex !important;
+                flex-direction: row !important;
+                justify-content: space-between !important;
+                align-items: flex-start !important;
+                gap: 1rem !important;
+                margin-bottom: 14px !important;
+            }
+            #quotation-card .doc-number-card {
+                width: 215px !important;
+                flex-shrink: 0 !important;
+            }
+            #quotation-card .doc-two-col {
+                display: grid !important;
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                gap: 12px !important;
+                margin-bottom: 14px !important;
+            }
+            #quotation-card .doc-right-total {
+                width: 50% !important;
+                margin-left: auto !important;
+            }
+            #quotation-card .doc-logo-img {
+                height: 44px !important;
+                max-height: 44px !important;
+                width: auto !important;
+                object-fit: contain !important;
+            }
+            #quotation-card table th,
+            #quotation-card table td {
+                padding: 8px 10px !important;
+            }
+            #quotation-card .p-5 {
+                padding: 12px 14px !important;
+            }
+            #quotation-card .mb-7 {
+                margin-bottom: 14px !important;
+            }
+            #quotation-card .mt-9 {
+                margin-top: 14px !important;
+                padding-top: 10px !important;
+            }
+        }
+    </style>
+    <div id="quotation-card" data-doc-lang="{{ quotation.language|default:'EN' }}"
+        class="bg-gradient-to-br from-[#f8faff] via-white to-[#eef2ff] rounded-2xl shadow-xl text-slate-800 relative border border-[#a5b4fc] overflow-hidden print:shadow-none print:border-[#a5b4fc] print:rounded-xl">
+        <!-- Decorative Top-Right Indigo & Lavender Wave -->
+        <svg class="absolute top-0 right-0 w-72 h-24 pointer-events-none opacity-90" viewBox="0 0 320 100" fill="none" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M120 0 C200 18, 260 55, 320 22 L320 0 Z" fill="url(#qtnTopLightGrad)" />
+            <path d="M190 0 C245 12, 285 32, 320 10 L320 0 Z" fill="url(#qtnTopDarkGrad)" />
+            <defs>
+                <linearGradient id="qtnTopLightGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#c7d2fe" stop-opacity="0.45" />
+                    <stop offset="100%" stop-color="#6366f1" stop-opacity="0.7" />
+                </linearGradient>
+                <linearGradient id="qtnTopDarkGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#1e1b4b" />
+                    <stop offset="100%" stop-color="#4338ca" />
+                </linearGradient>
+            </defs>
+        </svg>
+
+        <!-- Content Wrapper -->
+        <div class="doc-body-wrap relative z-10 p-4 sm:p-6 md:p-10 pb-12 sm:pb-14">
+            <!-- Header -->
+            <div class="doc-header-row flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-8">
+                <div>
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="h-12 flex items-center overflow-hidden">
+                            {% if quotation.business.logo_src %}
+                            <img src="{{ quotation.business.logo_src }}" alt="{{ quotation.business.name }}" data-logo-mode="print" class="biz-logo-img doc-logo-img h-12 w-auto object-contain" style="height: 48px; max-height: 48px; width: auto;">
+                            {% else %}
+                            <img src="{% static 'images/logo.svg' %}" alt="Zenelait Infotech" class="doc-logo-img h-12 w-auto object-contain" style="height: 48px; max-height: 48px; width: auto;">
+                            {% endif %}
+                        </div>
+                        <span class="inline-flex items-center justify-center leading-tight px-4 py-1.5 bg-gradient-to-r from-[#1e1b4b] via-[#312e81] to-[#4338ca] text-white text-[11px] font-bold uppercase tracking-widest rounded-full border border-[#a5b4fc] shadow-sm">
+                            {% if is_ta %}விலை மதிப்பீடு{% else %}Quotation{% endif %}
+                        </span>
+                    </div>
+
+                    <h2 class="text-2xl font-bold tracking-tight text-[#1e1b4b]">
+                        {{ quotation.business.name|default:"Zenelait Infotech" }}
+                    </h2>
+                    <p class="text-slate-700 text-sm mt-1 flex items-start gap-1.5">
+                        <i class="fas fa-location-dot text-[#312e81] mt-1 text-xs"></i>
+                        <span>{{ quotation.business.address|default:"Address not set"|linebreaksbr }}</span>
+                    </p>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-2 text-sm text-slate-700">
+                        {% if quotation.business.phone %}
+                        <span class="inline-flex items-center gap-1.5">
+                            <i class="fas fa-phone text-[#312e81] text-xs"></i>
+                            <span>{{ quotation.business.phone }}</span>
+                        </span>
+                        {% endif %}
+                        {% if quotation.business.phone and quotation.business.email %}
+                        <span class="text-slate-300">|</span>
+                        {% endif %}
+                        {% if quotation.business.email %}
+                        <span class="inline-flex items-center gap-1.5">
+                            <i class="fas fa-envelope text-[#312e81] text-xs"></i>
+                            <span>{{ quotation.business.email }}</span>
+                        </span>
+                        {% endif %}
+                    </div>
+                    {% if is_gst_quotation %}
+                    <div class="mt-2.5 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-[#a5b4fc] text-xs leading-tight shadow-sm">
+                        <span class="text-slate-600 font-semibold leading-tight">{% if is_ta %}விற்பனையாளர் GSTIN:{% else %}Supplier GSTIN:{% endif %}</span>
+                        <span class="text-[#1e1b4b] font-bold uppercase tracking-wider leading-tight">{{ quotation.business.gstin|default:"Not Set" }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Right Quotation Number Card -->
+                <div class="doc-number-card w-full md:w-auto min-w-[225px] bg-white border border-[#a5b4fc] rounded-xl overflow-hidden shadow-md text-center">
+                    <div class="bg-gradient-to-r from-[#1e1b4b] via-[#312e81] to-[#4338ca] text-white py-2 px-5">
+                        <p class="text-[11px] font-bold uppercase tracking-widest">{% if is_ta %}விலை மதிப்பீட்டு எண்{% else %}Quotation Number{% endif %}</p>
+                    </div>
+                    <div class="px-5 py-3.5">
+                        <p class="text-2xl font-bold text-slate-900 tracking-tight">#QTN-{{ quotation.id }}</p>
+                        <div class="h-[1px] bg-gradient-to-r from-transparent via-[#818cf8] to-transparent my-2.5"></div>
+                        <p class="text-[10px] font-bold uppercase text-slate-500 tracking-widest">{% if is_ta %}வழங்கப்பட்ட தேதி{% else %}Date Issued{% endif %}</p>
+                        <p class="text-xs sm:text-sm font-semibold text-slate-800 mt-1 flex items-center justify-center gap-1.5">
+                            <i class="fas fa-calendar-days text-[#312e81] text-xs"></i>
+                            <span>{{ quotation.date|date:"d-M-Y, h:i A" }}</span>
+                        </p>
+                        {% if quotation.valid_until %}
+                        <p class="text-[11px] text-[#312e81] font-bold mt-2">{% if is_ta %}செல்லுபடியாகும் தேதி:{% else %}Valid Until:{% endif %} {{ quotation.valid_until|date:"d-M-Y" }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Customer & Quotation Summary -->
+            <div class="doc-two-col grid grid-cols-1 md:grid-cols-2 gap-6 mb-7">
+                <div class="bg-white rounded-xl border border-[#a5b4fc] overflow-hidden shadow-sm flex flex-col">
+                    <div class="bg-gradient-to-r from-[#1e1b4b] via-[#312e81] to-[#4338ca] text-white px-5 py-2.5 flex items-center gap-2">
+                        <i class="fas fa-user text-[#c7d2fe] text-xs"></i>
+                        <h3 class="text-xs font-bold uppercase tracking-widest">{% if is_ta %}வாடிக்கையாளர் விவரம்{% else %}Prepared For (Customer){% endif %}</h3>
+                    </div>
+                    <div class="p-5 flex-1 flex flex-col justify-between">
+                        <div>
+                            <h4 class="text-lg font-bold text-slate-900">{{ quotation.customer.name }}</h4>
+                            <div class="space-y-1.5 mt-2">
+                                <p class="text-sm text-slate-700 flex items-start gap-2">
+                                    <i class="fas fa-location-dot text-xs mt-1 text-[#312e81]"></i>
+                                    <span>{{ quotation.customer.address|default:"Address not provided"|linebreaksbr }}</span>
+                                </p>
+                                {% if quotation.customer.phone %}
+                                <p class="text-sm text-slate-700 flex items-center gap-2">
+                                    <i class="fas fa-phone text-xs text-[#312e81]"></i> {{ quotation.customer.phone }}
+                                </p>
+                                {% endif %}
+                                {% if quotation.customer.email %}
+                                <p class="text-sm text-slate-700 flex items-center gap-2">
+                                    <i class="fas fa-envelope text-xs text-[#312e81]"></i> {{ quotation.customer.email }}
+                                </p>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% if is_gst_quotation %}
+                        <div class="mt-4 pt-2.5 border-t border-slate-200 flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-slate-600 uppercase tracking-wider">{% if is_ta %}வாங்குபவர் GSTIN{% else %}Buyer GSTIN{% endif %}</span>
+                            <span class="text-xs font-bold text-slate-900 uppercase bg-[#eef2ff] px-3 py-0.5 rounded-md border border-[#a5b4fc]">{{ quotation.customer.gstin|default:"Unregistered / N/A" }}</span>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-[#a5b4fc] overflow-hidden shadow-sm flex flex-col">
+                    <div class="bg-gradient-to-r from-[#4f46e5] via-[#6366f1] to-[#a5b4fc] text-white px-5 py-2.5 flex items-center gap-2">
+                        <i class="fas fa-file-contract text-white text-xs"></i>
+                        <h3 class="text-xs font-bold uppercase tracking-widest">{% if is_ta %}மதிப்பீட்டு சுருக்கம்{% else %}Quotation Summary{% endif %}</h3>
+                    </div>
+                    <div class="p-5 flex-1 flex flex-col justify-center divide-y divide-slate-200/70 text-sm">
+                        <div class="flex justify-between items-center py-2 first:pt-0">
+                            <span class="text-slate-600 font-medium">{% if is_ta %}மதிப்பீட்டு நிலை{% else %}Quotation Status{% endif %}</span>
+                            <span class="text-xs font-bold px-3 py-1 bg-indigo-50 text-indigo-700 rounded-md border border-indigo-200 uppercase tracking-wider">{{ quotation.status }}</span>
+                        </div>
+                        <div class="flex justify-between items-center py-2">
+                            <span class="text-slate-600 font-medium">{% if is_ta %}விலை முறை{% else %}Pricing Mode{% endif %}</span>
+                            <span class="text-xs font-bold px-3 py-1 bg-slate-100 text-slate-800 rounded-md border border-slate-300 uppercase tracking-wider">{% if is_ta %}{% if is_gst_quotation %}GST மதிப்பீடு{% else %}GST இல்லாத மதிப்பீடு{% endif %}{% else %}{% if is_gst_quotation %}GST Estimate{% else %}Non-GST Estimate{% endif %}{% endif %}</span>
+                        </div>
+                        <div class="flex justify-between items-center py-2 last:pb-0">
+                            <span class="text-slate-600 font-medium">{% if is_ta %}நாணயம்{% else %}Currency{% endif %}</span>
+                            <span class="text-sm font-bold text-slate-900">INR (₹)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Items Table -->
+            <div class="overflow-x-auto mb-7 rounded-xl border border-[#a5b4fc] shadow-sm bg-white">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gradient-to-r from-[#1e1b4b] via-[#312e81] to-[#4338ca] text-white text-xs uppercase tracking-wider border-b-2 border-[#a5b4fc]">
+                            <th class="py-3.5 px-4 font-bold text-center w-12">#</th>
+                            <th class="py-3.5 px-4 font-bold">{% if is_ta %}பொருள் / விவரம்{% else %}Item / Description{% endif %}</th>
+                            <th class="py-3.5 px-4 font-bold text-center">HSN/SAC</th>
+                            <th class="py-3.5 px-4 font-bold text-center">{% if is_ta %}அளவு{% else %}Qty{% endif %}</th>
+                            <th class="py-3.5 px-4 font-bold text-right">{% if is_ta %}அலகு விலை{% else %}Unit Price{% endif %}</th>
+                            {% if is_gst_quotation %}
+                            <th class="py-3.5 px-4 font-bold text-center">{% if is_ta %}GST விகிதம்{% else %}GST Rate{% endif %}</th>
+                            {% endif %}
+                            <th class="py-3.5 px-4 font-bold text-right">{% if is_ta %}மொத்தம்{% else %}Total{% endif %}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 text-sm">
+                        {% for item in items %}
+                        <tr class="text-slate-800 even:bg-[#eef2ff]/60 hover:bg-indigo-50/40 transition-colors">
+                            <td class="py-3.5 px-4 text-center font-bold text-slate-700">{{ forloop.counter }}</td>
+                            <td class="py-3.5 px-4">
+                                <p class="font-bold text-slate-900">{% if is_ta %}{{ item.product.name_ta|default:item.display_name }}{% else %}{{ item.display_name }}{% endif %}</p>
+                                <p class="text-xs text-slate-500">SKU: {{ item.product.sku|default:"--" }}</p>
+                            </td>
+                            <td class="py-3.5 px-4 text-center text-xs font-semibold text-slate-700">
+                                <span class="px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-300">{{ item.hsn_code|default:"--" }}</span>
+                            </td>
+                            <td class="py-3.5 px-4 text-center font-bold text-slate-900">{{ item.quantity }} <span class="text-xs font-normal text-slate-600">{{ item.product.unit|default:"pcs" }}</span></td>
+                            <td class="py-3.5 px-4 text-right font-medium text-slate-800">
+                                {% if item.discount_amount > 0 %}
+                                <p class="text-xs line-through text-slate-400">₹{{ item.original_unit_price }}</p>
+                                {% endif %}
+                                ₹{{ item.unit_price }}
+                            </td>
+                            {% if is_gst_quotation %}
+                            <td class="py-3.5 px-4 text-center">
+                                <span class="px-2.5 py-0.5 rounded-md bg-indigo-50 text-[#312e81] font-bold text-xs border border-indigo-200">{{ item.gst_rate }}%</span>
+                            </td>
+                            {% endif %}
+                            <td class="py-3.5 px-4 text-right font-bold text-slate-900">₹{{ item.total_price }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Summary Breakdown -->
+            <div class="{% if is_gst_quotation %}doc-two-col grid grid-cols-1 md:grid-cols-2 gap-6{% else %}flex justify-end{% endif %} pt-1">
+                {% if is_gst_quotation %}
+                <div>
+                    <div class="bg-white rounded-xl border border-[#a5b4fc] overflow-hidden shadow-sm h-full flex flex-col">
+                        <div class="bg-gradient-to-r from-[#1e1b4b] via-[#312e81] to-[#4338ca] text-white px-5 py-2.5">
+                            <h4 class="text-xs font-bold uppercase tracking-widest">{% if is_ta %}மதிப்பிடப்பட்ட வரி விவரம் (GST){% else %}Estimated Tax Breakdown (GST){% endif %}</h4>
+                        </div>
+                        <div class="p-5 space-y-2.5 text-sm flex-1 flex flex-col justify-center">
+                            {% if quotation.is_igst or quotation.igst_amount > 0 %}
+                            <div class="flex justify-between items-center gap-4 text-slate-700">
+                                <span class="whitespace-nowrap">{% if is_ta %}IGST (வெளி மாநிலம்) :{% else %}IGST (Inter-state) :{% endif %}</span>
+                                <span class="font-bold text-slate-900 whitespace-nowrap">₹{{ quotation.igst_amount }}</span>
+                            </div>
+                            {% else %}
+                            <div class="flex justify-between items-center gap-4 text-slate-700">
+                                <span class="whitespace-nowrap">CGST :</span>
+                                <span class="font-bold text-slate-900 whitespace-nowrap">₹{{ quotation.cgst_amount }}</span>
+                            </div>
+                            <div class="flex justify-between items-center gap-4 text-slate-700">
+                                <span class="whitespace-nowrap">SGST :</span>
+                                <span class="font-bold text-slate-900 whitespace-nowrap">₹{{ quotation.sgst_amount }}</span>
+                            </div>
+                            {% endif %}
+                            <div class="border-t border-dashed border-slate-300 mt-2 pt-2.5 flex justify-between items-center gap-4 text-slate-900 font-bold">
+                                <span class="whitespace-nowrap">{% if is_ta %}மொத்த மதிப்பிடப்பட்ட GST:{% else %}Total Estimated GST:{% endif %}</span>
+                                <span class="whitespace-nowrap">₹{{ quotation.gst_amount }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="{% if not is_gst_quotation %}doc-right-total w-full md:w-1/2{% endif %}">
+                    <div class="space-y-2.5 text-sm bg-white p-5 rounded-xl border border-[#a5b4fc] shadow-sm h-full flex flex-col justify-between">
+                        <div class="space-y-2.5">
+                            <div class="flex justify-between items-center gap-4 text-slate-700">
+                                <span class="whitespace-nowrap">{% if is_ta %}{% if is_gst_quotation %}துணை மொத்தம் (வரி தவிர):{% else %}துணை மொத்தம்:{% endif %}{% else %}{% if is_gst_quotation %}Subtotal (Tax Excl.):{% else %}Subtotal:{% endif %}{% endif %}</span>
+                                <span class="font-bold text-slate-900 whitespace-nowrap">₹{{ subtotal }}</span>
+                            </div>
+                            {% if is_gst_quotation %}
+                            <div class="flex justify-between items-center gap-4 text-slate-700">
+                                <span class="whitespace-nowrap">{% if is_ta %}மதிப்பிடப்பட்ட வரி:{% else %}Estimated Tax (CGST + SGST):{% endif %}</span>
+                                <span class="font-bold text-slate-900 whitespace-nowrap">₹{{ quotation.gst_amount }}</span>
+                            </div>
+                            {% endif %}
+                            {% if quotation.discount_amount > 0 %}
+                            <div class="flex justify-between items-center gap-4 text-[#4338ca] font-bold">
+                                <span class="whitespace-nowrap">{% if is_ta %}பண்டிகை தள்ளுபடி:{% else %}Festival Discount:{% endif %}</span>
+                                <span class="whitespace-nowrap">-₹{{ quotation.discount_amount }}</span>
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="mt-3 rounded-xl bg-gradient-to-r from-[#1e1b4b] via-[#312e81] to-[#4338ca] text-white px-4 py-3 flex justify-between items-center border-2 border-[#a5b4fc] shadow-md">
+                            <span class="font-bold text-xs sm:text-sm uppercase tracking-wider whitespace-nowrap">{% if is_ta %}மதிப்பிடப்பட்ட மொத்தம்{% else %}Estimated Total{% endif %}</span>
+                            <span class="text-2xl font-bold tracking-tight text-[#c7d2fe] whitespace-nowrap">₹{{ quotation.total_amount }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="mt-9 pt-5 border-t border-dashed border-[#a5b4fc] text-center">
+                <p class="text-xs font-medium text-slate-600">{% if is_ta %}இது ஒரு விலை மதிப்பீடு மட்டுமே &bull; வரி விலைப்பட்டியல் அல்ல &bull; இருப்புக்கு ஏற்ப செல்லுபடியாகும்{% else %}This is a Quotation / Price Estimate &bull; Not a Tax Invoice &bull; Valid subject to stock availability{% endif %}</p>
+                <p class="mt-1.5 text-xs uppercase tracking-widest font-bold text-[#312e81]">{% if is_ta %}உங்கள் விசாரணைக்கு நன்றி!{% else %}Thank you for your inquiry!{% endif %}</p>
+                {% if quotation.business.phone or quotation.business.email %}
+                <p class="mt-2 text-xs text-slate-500">
+                    Questions? Reach us{% if quotation.business.phone %} at {{ quotation.business.phone }}{% endif %}{% if quotation.business.phone and quotation.business.email %} &bull; {% endif %}{% if quotation.business.email %}{{ quotation.business.email }}{% endif %}
+                </p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Decorative Bottom Indigo & Lavender Wave -->
+        <svg class="absolute bottom-0 left-0 w-full h-12 pointer-events-none opacity-90" viewBox="0 0 800 50" fill="none" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 45 C220 20, 520 52, 800 8 L800 50 L0 50 Z" fill="url(#qtnBotLightGrad)" />
+            <path d="M460 50 C600 32, 710 42, 800 18 L800 50 Z" fill="url(#qtnBotDarkGrad)" />
+            <defs>
+                <linearGradient id="qtnBotLightGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#c7d2fe" stop-opacity="0.35" />
+                    <stop offset="65%" stop-color="#6366f1" stop-opacity="0.55" />
+                    <stop offset="100%" stop-color="#4338ca" stop-opacity="0.85" />
+                </linearGradient>
+                <linearGradient id="qtnBotDarkGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#1e1b4b" />
+                    <stop offset="100%" stop-color="#312e81" />
+                </linearGradient>
+            </defs>
+        </svg>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+    function downloadQuotationAsImage() {
+        const el = document.getElementById('quotation-card');
+        html2canvas(el, { scale: 2, useCORS: true }).then(canvas => {
+            const link = document.createElement('a');
+            link.download = 'Quotation_QTN-{{ quotation.id }}.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        });
+    }
+</script>
+{% endblock %}

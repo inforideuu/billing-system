@@ -5,11 +5,53 @@
 {% block page_title %}Periodical Analytics{% endblock %}
 
 {% block content %}
-<div class="space-y-6 animate-slide-up">
+<style>
+    @media print {
+        @page {
+            size: A4;
+            margin: 10mm;
+        }
+        html, body {
+            height: auto !important;
+            min-height: 0 !important;
+            overflow: visible !important;
+            background: #ffffff !important;
+        }
+        .no-print {
+            display: none !important;
+        }
+        #summaryPrintWrap {
+            gap: 14px !important;
+        }
+        #summaryChartCard {
+            padding: 16px !important;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+        #summaryChartWrap {
+            height: 220px !important;
+        }
+        #summaryPrintWrap .table-scroll {
+            max-height: none !important;
+            overflow: visible !important;
+        }
+        #summaryPrintWrap .period-view {
+            padding: 16px !important;
+        }
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+    }
+</style>
+<div id="summaryPrintWrap" class="space-y-6 animate-slide-up">
     
     <!-- High Fidelity Toggle Navigation -->
-    <div class="flex justify-between items-center flex-wrap gap-4">
-        <div class="flex gap-2 p-1 bg-slate-200/60 rounded-xl">
+    <div class="no-print flex justify-between items-center flex-wrap gap-4">
+        <div class="flex flex-wrap gap-2 p-1 bg-slate-200/60 rounded-xl">
+            <button onclick="switchPeriod('weekly')" id="periodBtnWeekly" class="px-5 py-2.5 rounded-lg font-bold text-xs uppercase tracking-wider transition-all text-slate-500 hover:text-slate-800 flex items-center">
+                <i class="fas fa-calendar-week mr-1.5"></i> Weekly Sales
+            </button>
             <button onclick="switchPeriod('monthly')" id="periodBtnMonthly" class="px-5 py-2.5 rounded-lg font-bold text-xs uppercase tracking-wider transition-all bg-white text-slate-800 shadow-sm flex items-center">
                 <i class="fas fa-calendar-day mr-1.5"></i> Monthly Sales
             </button>
@@ -29,7 +71,7 @@
     </div>
 
     <!-- Visual Interactive Analytics Card -->
-    <div class="glass-panel p-6 rounded-2xl">
+    <div id="summaryChartCard" class="glass-panel p-6 rounded-2xl">
         <div class="flex justify-between items-center mb-6">
             <div>
                 <h3 class="text-lg font-black text-slate-800" id="chartTitleLabel">Monthly Revenue Velocity</h3>
@@ -39,7 +81,7 @@
                 <i class="fas fa-chart-simple"></i>
             </div>
         </div>
-        <div class="relative h-72 w-full">
+        <div id="summaryChartWrap" class="relative h-72 w-full">
             <!-- Chart.js canvas insertion -->
             <canvas id="velocityChart"></canvas>
         </div>
@@ -47,13 +89,46 @@
 
     <!-- Data Tables Collection -->
     <div class="glass-panel rounded-2xl overflow-hidden">
-        
+
+        <!-- Weekly Grid Section -->
+        <div id="weeklyTableView" class="period-view p-6 hidden">
+            <h4 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-4 flex items-center">
+                <span class="w-2 h-2 bg-amber-500 rounded-full mr-2"></span> Historical Weekly Aggregates
+            </h4>
+            <div class="overflow-x-auto overflow-y-auto max-h-[420px] table-scroll border border-slate-200 rounded-2xl bg-white">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="text-slate-500 text-[10px] uppercase bg-slate-50 font-bold border-b border-slate-200">
+                            <th class="py-3.5 px-6">Billing Week</th>
+                            <th class="py-3.5 px-6">Invoice Volumes</th>
+                            <th class="py-3.5 px-6">Average Order Size (AOV)</th>
+                            <th class="py-3.5 px-6">Total Value Collected</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-sm">
+                        {% for row in weekly %}
+                        <tr class="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
+                            <td class="py-4 px-6 font-bold text-slate-800">{{ row.period|date:"d M Y" }} – {{ row.week_end|date:"d M Y" }}</td>
+                            <td class="py-4 px-6 font-medium text-slate-600"><i class="fas fa-receipt text-slate-400 mr-1.5 text-xs"></i> {{ row.count }} Sales</td>
+                            <td class="py-4 px-6 font-mono text-xs text-slate-500">
+                                {% widthratio row.total row.count 1 as aov %}₹{{ aov }}
+                            </td>
+                            <td class="py-4 px-6 font-black text-emerald-600">₹{{ row.total }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="py-10 text-center text-slate-400">No billing data recorded.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
         <!-- Monthly Grid Section -->
         <div id="monthlyTableView" class="period-view p-6">
             <h4 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-4 flex items-center">
                 <span class="w-2 h-2 bg-teal-500 rounded-full mr-2"></span> Historical Monthly Aggregates
             </h4>
-            <div class="overflow-x-auto border border-slate-200 rounded-2xl bg-white">
+            <div class="overflow-x-auto overflow-y-auto max-h-[420px] table-scroll border border-slate-200 rounded-2xl bg-white">
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="text-slate-500 text-[10px] uppercase bg-slate-50 font-bold border-b border-slate-200">
@@ -86,7 +161,7 @@
             <h4 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-4 flex items-center">
                 <span class="w-2 h-2 bg-purple-500 rounded-full mr-2"></span> Historical Quarterly Aggregates
             </h4>
-            <div class="overflow-x-auto border border-slate-200 rounded-2xl bg-white">
+            <div class="overflow-x-auto overflow-y-auto max-h-[420px] table-scroll border border-slate-200 rounded-2xl bg-white">
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="text-slate-500 text-[10px] uppercase bg-slate-50 font-bold border-b border-slate-200">
@@ -121,7 +196,7 @@
             <h4 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-4 flex items-center">
                 <span class="w-2 h-2 bg-indigo-500 rounded-full mr-2"></span> Historical Annual Aggregates
             </h4>
-            <div class="overflow-x-auto border border-slate-200 rounded-2xl bg-white">
+            <div class="overflow-x-auto overflow-y-auto max-h-[420px] table-scroll border border-slate-200 rounded-2xl bg-white">
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="text-slate-500 text-[10px] uppercase bg-slate-50 font-bold border-b border-slate-200">
@@ -160,6 +235,10 @@
 <script>
     // Precompute and reverse Django data loops inside dynamic JS arrays
     const dataSets = {
+        weekly: {
+            labels: [{% for r in weekly %}"{{ r.period|date:'d M' }}",{% endfor %}].reverse(),
+            values: [{% for r in weekly %}{{ r.total }},{% endfor %}].reverse()
+        },
         monthly: {
             labels: [{% for r in monthly %}"{{ r.period|date:'M Y' }}",{% endfor %}].reverse(),
             values: [{% for r in monthly %}{{ r.total }},{% endfor %}].reverse()
@@ -250,7 +329,7 @@
 
     function switchPeriod(period) {
         // Step 1: Buttons Styling Reset
-        ['monthly', 'quarterly', 'yearly'].forEach(p => {
+        ['weekly', 'monthly', 'quarterly', 'yearly'].forEach(p => {
             const btn = document.getElementById('periodBtn' + p.charAt(0).toUpperCase() + p.slice(1));
             btn.classList.remove('bg-white', 'text-slate-800', 'shadow-sm');
             btn.classList.add('text-slate-500');
@@ -267,6 +346,7 @@
 
         // Step 3: Update Chart & Title
         const labels = {
+            'weekly': 'Weekly Revenue Velocity',
             'monthly': 'Monthly Revenue Velocity',
             'quarterly': 'Quarterly Billing Progress',
             'yearly': 'Fiscal Year Revenue Momentum'

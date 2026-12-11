@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }}{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto pb-12">
+    <div class="flex items-center justify-between gap-3 mb-5 no-print">
+        <a href="/reports/?tab={% if note_kind == 'CREDIT' %}sales{% else %}purchases{% endif %}"
+            class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5">
+            <i class="fas fa-arrow-left"></i> Back to Ledger
+        </a>
+        <button type="button" onclick="window.print()"
+            class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md flex items-center gap-1.5">
+            <i class="fas fa-print"></i> Print {{ note_kind|title }} Note
+        </button>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-lg space-y-6">
+        <!-- Header -->
+        <div class="flex flex-col sm:flex-row justify-between gap-4 border-b border-slate-200 pb-5">
+            <div>
+                <span class="px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider {% if note_kind == 'CREDIT' %}bg-rose-100 text-rose-700{% else %}bg-amber-100 text-amber-700{% endif %}">
+                    {% if note_kind == 'CREDIT' %}Credit Note (Sales Return / Adjustment){% else %}Debit Note (Purchase Return / Adjustment){% endif %}
+                </span>
+                <h1 class="text-2xl font-black text-slate-900 mt-2">{{ note.business.name }}</h1>
+                {% if note.business.gstin %}
+                <p class="text-xs font-mono text-slate-500 mt-0.5">GSTIN: {{ note.business.gstin }}</p>
+                {% endif %}
+                {% if note.business.address %}
+                <p class="text-xs text-slate-500 mt-1 whitespace-pre-line">{{ note.business.address }}</p>
+                {% endif %}
+            </div>
+            <div class="sm:text-right space-y-1">
+                <p class="text-lg font-mono font-black text-slate-900">{{ note.note_number }}</p>
+                <p class="text-xs text-slate-500">Date: {{ note.date|date:"d M Y, h:i A" }}</p>
+                <p class="text-xs font-semibold text-slate-700">Original Ref: <span class="font-mono">{{ ref_label }}</span></p>
+                <p class="text-[11px] font-bold {% if note.is_igst %}text-purple-600{% else %}text-indigo-600{% endif %}">
+                    {% if note.is_igst %}Inter-State (IGST){% else %}Intra-State (CGST + SGST){% endif %}
+                </p>
+            </div>
+        </div>
+
+        <!-- Party & Reason -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 rounded-2xl p-4 border border-slate-100 text-xs">
+            <div>
+                <p class="font-bold text-slate-400 uppercase text-[10px] mb-1">
+                    {% if note_kind == 'CREDIT' %}Customer{% else %}Supplier{% endif %}
+                </p>
+                <p class="font-bold text-slate-800 text-sm">{{ party.name|default:"Walk-in / Unregistered" }}</p>
+                {% if party.gstin %}<p class="font-mono text-slate-500 mt-0.5">GSTIN: {{ party.gstin }}</p>{% endif %}
+                {% if party.phone %}<p class="text-slate-500 mt-0.5">{{ party.phone }}</p>{% endif %}
+            </div>
+            <div>
+                <p class="font-bold text-slate-400 uppercase text-[10px] mb-1">Reason / Remarks</p>
+                <p class="font-semibold text-slate-700">{{ note.reason|default:"--" }}</p>
+            </div>
+        </div>
+
+        <!-- Items -->
+        <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+            <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-200">
+                    <tr>
+                        <th class="py-3 px-4">#</th>
+                        <th class="py-3 px-4">Item</th>
+                        <th class="py-3 px-4 text-right">Qty</th>
+                        <th class="py-3 px-4 text-right">Rate (₹)</th>
+                        <th class="py-3 px-4 text-right">GST %</th>
+                        <th class="py-3 px-4 text-right">GST (₹)</th>
+                        <th class="py-3 px-4 text-right">Total (₹)</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for it in items %}
+                    <tr>
+                        <td class="py-3 px-4 font-bold text-slate-500">{{ forloop.counter }}</td>
+                        <td class="py-3 px-4 font-bold text-slate-800">{{ it.display_name }}</td>
+                        <td class="py-3 px-4 text-right font-semibold">{{ it.quantity }}</td>
+                        <td class="py-3 px-4 text-right font-mono">
+                            ₹{% if note_kind == 'CREDIT' %}{{ it.unit_price|floatformat:2 }}{% else %}{{ it.unit_cost|floatformat:2 }}{% endif %}
+                        </td>
+                        <td class="py-3 px-4 text-right">{{ it.gst_rate|floatformat:2 }}%</td>
+                        <td class="py-3 px-4 text-right font-mono">₹{{ it.gst_amount|floatformat:2 }}</td>
+                        <td class="py-3 px-4 text-right font-bold">
+                            ₹{% if note_kind == 'CREDIT' %}{{ it.total_price|floatformat:2 }}{% else %}{{ it.total|floatformat:2 }}{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Totals -->
+        <div class="flex justify-end">
+            <div class="w-full sm:w-72 bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2 text-xs">
+                <div class="flex justify-between">
+                    <span class="text-slate-500 font-semibold">Taxable Value</span>
+                    <span class="font-mono font-bold">₹{{ note.subtotal|floatformat:2 }}</span>
+                </div>
+                {% if note.is_igst %}
+                <div class="flex justify-between">
+                    <span class="text-slate-500 font-semibold">IGST</span>
+                    <span class="font-mono font-bold">₹{{ note.igst_amount|floatformat:2 }}</span>
+                </div>
+                {% else %}
+                <div class="flex justify-between">
+                    <span class="text-slate-500 font-semibold">CGST</span>
+                    <span class="font-mono font-bold">₹{{ note.cgst_amount|floatformat:2 }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-500 font-semibold">SGST</span>
+                    <span class="font-mono font-bold">₹{{ note.sgst_amount|floatformat:2 }}</span>
+                </div>
+                {% endif %}
+                <div class="flex justify-between pt-2 border-t border-slate-200 text-sm font-black text-slate-900">
+                    <span>Total Note Value</span>
+                    <span>₹{{ note.total_amount|floatformat:2 }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -36,7 +36,7 @@ def plan_feature_required(feature_name):
                 
             if hasattr(request.user, 'profile') and request.user.profile.business:
                 business = request.user.profile.business
-                plan = business.subscription_plan
+                plan = business.effective_plan
                 if plan:
                     if getattr(plan, feature_name, False):
                         return view_func(request, *args, **kwargs)

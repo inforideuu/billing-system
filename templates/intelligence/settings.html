@@ -17,6 +17,82 @@
         </button>
     </div>
 
+    <!-- Organization Subscription & Cashier Essentials -->
+    <div class="glass-panel p-6 rounded-2xl space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <h4 class="font-bold text-slate-800 flex items-center gap-2">
+                <i class="fas fa-building text-red-500"></i> Organization &amp; Plan Essentials
+            </h4>
+            <a href="{% url 'subscription_purchase' %}" class="text-xs font-bold text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1">
+                <i class="fas fa-gem"></i> Manage / Upgrade Plan
+            </a>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Active Plan -->
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Active Plan</span>
+                <div class="mt-1 flex items-center justify-between gap-2">
+                    <span class="text-base font-black text-slate-800">{{ business.subscription_plan.name|default:"No Active Plan" }}</span>
+                    {% if business.is_on_trial and days_remaining > 0 %}
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Free Trial</span>
+                    {% elif business.is_subscription_active and days_remaining > 0 %}
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Active</span>
+                    {% else %}
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">Expired</span>
+                    {% endif %}
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1 truncate">{{ business.name }}</p>
+            </div>
+
+            <!-- Subscription Validity -->
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Subscription Validity</span>
+                <div class="mt-1 text-base font-black {% if days_remaining <= 5 %}text-rose-600{% else %}text-slate-800{% endif %}">
+                    {{ days_remaining }} Days Left
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">
+                    {% if business.subscription_end_date %}
+                    Valid until {{ business.subscription_end_date|date:"d M Y" }}
+                    {% else %}
+                    No end date set
+                    {% endif %}
+                </p>
+            </div>
+
+            <!-- Cashier Accounts Limit -->
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Cashier Accounts</span>
+                    <a href="{% url 'manage_cashiers' %}" class="text-[10px] font-bold text-indigo-600 hover:underline">Manage</a>
+                </div>
+                <div class="mt-1 text-base font-black text-slate-800">
+                    {{ cashier_count }} / {% if max_cashiers == -1 %}Unlimited{% else %}{{ max_cashiers }}{% endif %}
+                </div>
+                {% if max_cashiers != -1 %}
+                <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden mt-1.5">
+                    <div class="h-full {% if remaining_cashiers == 0 %}bg-rose-500{% else %}bg-emerald-500{% endif %}" style="width: {{ cashier_percent }}%"></div>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">{{ remaining_cashiers }} cashier slot{{ remaining_cashiers|pluralize }} remaining</p>
+                {% else %}
+                <p class="text-[11px] text-emerald-600 font-medium mt-1">Unlimited staff allowed</p>
+                {% endif %}
+            </div>
+
+            <!-- Business Essentials -->
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Business Essentials</span>
+                {% if business.gst_enabled %}
+                <div class="mt-1 text-sm font-bold text-slate-800 truncate">GSTIN: {{ business.gstin|default:"Not Set" }}</div>
+                {% else %}
+                <div class="mt-1 text-sm font-bold text-emerald-700 truncate">Billing Mode: Non-GST</div>
+                {% endif %}
+                <p class="text-[11px] text-slate-500 mt-1 truncate">{{ products_count }} Catalog Item{{ products_count|pluralize }}</p>
+                <p class="text-[11px] text-slate-400 truncate">{{ business.phone|default:business.email|default:"No contact set" }}</p>
+            </div>
+        </div>
+    </div>
+
     <!-- Main Settings Form -->
     <form action="{% url 'intelligence_settings' %}" method="POST" class="space-y-6">
         {% csrf_token %}
@@ -28,7 +104,7 @@
                 <h4 class="font-bold text-slate-800 border-b border-slate-100 pb-3 flex items-center gap-2">
                     <i class="fas fa-toggle-on text-red-500"></i> Active Modules
                 </h4>
-                
+
                 <!-- Smart Insights -->
                 <div class="flex items-start justify-between">
                     <div class="pr-4 flex-1">
@@ -101,14 +177,64 @@
             <!-- Threshold Config -->
             <div class="glass-panel p-6 rounded-2xl space-y-4">
                 <h4 class="font-bold text-slate-800 border-b border-slate-100 pb-3 flex items-center gap-2">
-                    <i class="fas fa-sliders-h text-red-500"></i> Operation Thresholds
+                    <i class="fas fa-sliders-h text-red-500"></i> Operations, GST &amp; Thresholds
                 </h4>
+
+                <!-- GST Billing Mode -->
+                <div class="flex items-start justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                    <div class="pr-4 flex-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">GST Billing (Tax Invoice)</label>
+                            <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-[9px] text-emerald-700 font-bold border border-emerald-200 w-fit">All Plans</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-1">Turn ON for GST-registered shops (CGST/SGST/IGST). Turn OFF for non-GST bills.</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer mt-1">
+                        <input type="checkbox" name="gst_enabled" class="sr-only peer" {% if business.gst_enabled %}checked{% endif %}>
+                        <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+                    </label>
+                </div>
+
+                <!-- E-Invoice Mode (NIC JSON & IRN) -->
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-2.5">
+                    <div class="flex items-start justify-between">
+                        <div class="pr-4 flex-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">E-Invoice (B2B NIC JSON &amp; IRN)</label>
+                                <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-[9px] text-indigo-700 font-bold border border-indigo-200 w-fit">B2B GST</span>
+                            </div>
+                            <p class="text-[11px] text-slate-500 mt-1">Enables NIC E-Invoice v1.1 JSON export, IRN/QR printing, and cancellation on B2B bills.</p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer mt-1">
+                            <input type="checkbox" name="einvoice_enabled" class="sr-only peer" {% if business.einvoice_enabled %}checked{% endif %}>
+                            <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Business City</label>
+                            <input type="text" name="city" value="{{ business.city|default:'' }}" placeholder="e.g. Chennai" class="w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Pincode</label>
+                            <input type="text" name="pincode" maxlength="10" value="{{ business.pincode|default:'' }}" placeholder="e.g. 600001" class="w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">State Code</label>
+                            <input type="text" name="state_code" maxlength="5" value="{{ business.state_code|default:'' }}" placeholder="e.g. 33" class="w-full bg-white border border-slate-200 rounded-lg py-1.5 px-2.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-500">
+                        </div>
+                    </div>
+                </div>
                 
-                <div>
-                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Low Stock Threshold</label>
-                    <input type="number" name="low_stock_threshold" value="{{ business.low_stock_threshold }}" required min="1"
-                           class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-4 text-sm text-slate-900 focus:outline-none focus:border-red-500">
-                    <p class="text-[10px] text-slate-400 mt-1">Alerts dashboard and triggers low stock price markup when stock drops below this value.</p>
+                <div class="flex items-start justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                    <div class="pr-4 flex-1">
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Low Stock Alerts</label>
+                        <p class="text-[11px] text-slate-500 mt-1">Turn ON to trigger alerts when any product's stock reaches its configured Low Stock Threshold. Turn OFF to mute low-stock alerts.</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer mt-1">
+                        <input type="checkbox" name="low_stock_alerts_enabled" class="sr-only peer" {% if business.low_stock_alerts_enabled %}checked{% endif %}>
+                        <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-red-500"></div>
+                    </label>
                 </div>
                 
                 <div>

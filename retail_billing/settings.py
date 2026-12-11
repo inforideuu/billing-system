@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -20,10 +21,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-1&&tl7@(!ja(+i&_5%(e4f4hyft36&47xppif+!6tff3yxj18b'
+SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-1&&tl7@(!ja(+i&_5%(e4f4hyft36&47xppif+!6tff3yxj18b')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DEBUG', 'False' if os.environ.get('ENVIRONMENT') == 'production' else 'True').lower() in ('true', '1', 'yes')
 
 ALLOWED_HOSTS = ['*']
 CSRF_TRUSTED_ORIGINS = [
@@ -84,109 +85,260 @@ TEMPLATES = [
 WSGI_APPLICATION = 'retail_billing.wsgi.application'
 
 
-# Database Configuration (MySQL / TiDB)
+# -----------------------------------------------------------------------------
+# Database Configuration: Local MySQL vs Live TiDB Cloud
+# -----------------------------------------------------------------------------
 import os
+import socket
 
-DATABASE_URL = os.environ.get('DATABASE_URL')
-DB_NAME = os.environ.get('DB_NAME')
-DB_USER = os.environ.get('DB_USER')
-DB_PASSWORD = os.environ.get('DB_PASSWORD')
-DB_HOST = os.environ.get('DB_HOST')
-DB_PORT = os.environ.get('DB_PORT', '4000')
-DB_SSL_CA = os.environ.get('DB_SSL_CA')
+# Check for live / production environment signals
+ENV_SETTING = os.environ.get('ENVIRONMENT', os.environ.get('ENV', '')).lower()
+USE_LIVE_DB = os.environ.get('USE_LIVE_DB', '').lower() in ('true', '1', 'yes')
 
-# If DB_SSL_CA is not set, check local path, certifi, or standard Linux system paths
-if not DB_SSL_CA:
-    local_ca = os.path.join(BASE_DIR, 'ca.pem')
-    if os.path.exists(local_ca):
-        DB_SSL_CA = local_ca
-    else:
+IS_LIVE = (
+    USE_LIVE_DB
+    or ENV_SETTING in ('production', 'live', 'prod')
+    or os.environ.get('IS_LIVE', '').lower() in ('true', '1', 'yes')
+    or bool(os.environ.get('RENDER'))           # Render Cloud Hosting
+    or bool(os.environ.get('K_SERVICE'))        # Google Cloud Run / Firebase Functions
+    or bool(os.environ.get('FUNCTION_TARGET'))  # Google Cloud Functions
+    or bool(os.environ.get('FIREBASE_CONFIG'))  # Firebase Hosting
+)
+
+# Manual override to force local mode:
+if os.environ.get('FORCE_LOCAL_DB', '').lower() in ('true', '1', 'yes') or ENV_SETTING == 'local':
+    IS_LIVE = False
+
+if IS_LIVE:
+    # =========================================================================
+    # 1. LIVE ENVIRONMENT -> Live TiDB Cloud Database
+    # =========================================================================
+    DATABASE_URL = os.environ.get('DATABASE_URL')
+    TIDB_NAME = os.environ.get('TIDB_NAME') or os.environ.get('DB_NAME') or 'test'
+    TIDB_USER = os.environ.get('TIDB_USER') or os.environ.get('DB_USER') or '2hi2kChfmfuNZXu.root'
+    TIDB_PASSWORD = os.environ.get('TIDB_PASSWORD') or os.environ.get('DB_PASSWORD') or 'H1wlE5nMhhWM4Qab'
+    TIDB_HOST = os.environ.get('TIDB_HOST') or os.environ.get('DB_HOST') or 'gateway01.ap-southeast-1.prod.aws.tidbcloud.com'
+    TIDB_PORT = os.environ.get('TIDB_PORT') or os.environ.get('DB_PORT') or '4000'
+    DB_SSL_CA = os.environ.get('DB_SSL_CA')
+
+    # SSL CA certificate resolution for TiDB Cloud
+    if not DB_SSL_CA:
+        local_ca = os.path.join(BASE_DIR, 'ca.pem')
+        if os.path.exists(local_ca):
+            DB_SSL_CA = local_ca
+        else:
+            try:
+                import certifi
+                DB_SSL_CA = certifi.where()
+            except ImportError:
+                linux_ca_paths = [
+                    '/etc/ssl/certs/ca-certificates.crt',
+                    '/etc/pki/tls/certs/ca-bundle.crt',
+                    '/etc/ssl/ca-bundle.pem',
+                    '/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem',
+                ]
+                for path in linux_ca_paths:
+                    if os.path.exists(path):
+                        DB_SSL_CA = path
+                        break
+
+    db_configured = False
+
+    # Check if DATABASE_URL was provided by cloud provider
+    if DATABASE_URL and (DATABASE_URL.startswith('mysql://') or DATABASE_URL.startswith('mysql+ssl://')):
         try:
-            import certifi
-            DB_SSL_CA = certifi.where()
+            url = DATABASE_URL
+            if url.startswith('mysql+ssl://'):
+                url = url[len('mysql+ssl://'):]
+            else:
+                url = url[len('mysql://'):]
+                
+            if '@' in url:
+                credentials, location = url.split('@', 1)
+                user, password = credentials.split(':', 1)
+                if '/' in location:
+                    host_port, db_name = location.split('/', 1)
+                    if '?' in db_name:
+                        db_name = db_name.split('?', 1)[0]
+                    if ':' in host_port:
+                        host, port = host_port.split(':', 1)
+                    else:
+                        host = host_port
+                        port = '4000'
+                    
+                    options = {
+                        'charset': 'utf8mb4',
+                        'use_unicode': True,
+                    }
+                    if DB_SSL_CA:
+                        options['ssl'] = {'ca': DB_SSL_CA}
+                        
+                    DATABASES = {
+                        'default': {
+                            'ENGINE': 'django_tidb',
+                            'NAME': db_name,
+                            'USER': user,
+                            'PASSWORD': password,
+                            'HOST': host,
+                            'PORT': port,
+                            'OPTIONS': options,
+                            'CONN_MAX_AGE': 300,
+                            'CONN_HEALTH_CHECKS': True,
+                        }
+                    }
+                    db_configured = True
+                    print(f"[Database] LIVE: Using TiDB Cloud parsed from DATABASE_URL ({host}:{port}/{db_name}).")
+        except Exception as e:
+            print(f"[Database Error] Failed to parse DATABASE_URL: {str(e)}")
+
+    if not db_configured:
+        options = {
+            'charset': 'utf8mb4',
+            'use_unicode': True,
+        }
+        if DB_SSL_CA:
+            options['ssl'] = {'ca': DB_SSL_CA}
+            
+        DATABASES = {
+            'default': {
+                'ENGINE': 'django_tidb',
+                'NAME': TIDB_NAME,
+                'USER': TIDB_USER,
+                'PASSWORD': TIDB_PASSWORD,
+                'HOST': TIDB_HOST,
+                'PORT': TIDB_PORT,
+                'OPTIONS': options,
+                'CONN_MAX_AGE': 300,
+                'CONN_HEALTH_CHECKS': True,
+            }
+        }
+        print(f"[Database] LIVE: Connected to TiDB Cloud ({TIDB_HOST}:{TIDB_PORT}/{TIDB_NAME}).")
+
+else:
+    # =========================================================================
+    # 2. LOCAL ENVIRONMENT -> Strictly Local MySQL Database (Zero SQLite)
+    # =========================================================================
+    LOCAL_DB_NAME = os.environ.get('LOCAL_DB_NAME') or os.environ.get('DB_NAME') or 'retail_billing_db'
+    LOCAL_DB_USER = os.environ.get('LOCAL_DB_USER') or os.environ.get('DB_USER') or 'root'
+    LOCAL_DB_PASSWORD = os.environ.get('LOCAL_DB_PASSWORD') or os.environ.get('DB_PASSWORD') or 'root'
+    LOCAL_DB_HOST = os.environ.get('LOCAL_DB_HOST') or os.environ.get('DB_HOST') or '127.0.0.1'
+    LOCAL_DB_PORT = os.environ.get('LOCAL_DB_PORT') or os.environ.get('DB_PORT') or '3306'
+
+    # Ensure PyMySQL fallback if mysqlclient is not available
+    try:
+        import MySQLdb
+    except ImportError:
+        try:
+            import pymysql
+            pymysql.install_as_MySQLdb()
+            import MySQLdb
         except ImportError:
-            # Standard system CA bundle paths on various Linux distributions (like Render's environment)
-            linux_ca_paths = [
-                '/etc/ssl/certs/ca-certificates.crt',                  # Debian/Ubuntu/Render
-                '/etc/pki/tls/certs/ca-bundle.crt',                    # Fedora/RHEL 6
-                '/etc/ssl/ca-bundle.pem',                              # OpenSUSE
-                '/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem',    # CentOS/RHEL 7/8
+            pass
+
+    def _is_local_port_open(host, port):
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(0.5)
+        try:
+            target_port = int(port)
+            res = s.connect_ex((host, target_port))
+            s.close()
+            return res == 0
+        except Exception:
+            return False
+
+    def _ensure_local_mysql_running(host, port):
+        if _is_local_port_open(host, port):
+            return True
+        if host in ('127.0.0.1', 'localhost'):
+            mysqld_paths = [
+                r"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqld.exe",
+                r"C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe",
+                r"C:\Program Files\MySQL\MySQL Server 8.1\bin\mysqld.exe",
             ]
-            for path in linux_ca_paths:
-                if os.path.exists(path):
-                    DB_SSL_CA = path
+            mysqld_bin = None
+            for p in mysqld_paths:
+                if os.path.exists(p):
+                    mysqld_bin = p
                     break
 
-db_configured = False
+            local_data_dir = os.path.expanduser(r"~\.local_mysql\data")
+            if mysqld_bin and os.path.exists(local_data_dir):
+                try:
+                    import subprocess
+                    subprocess.Popen(
+                        [mysqld_bin, f'--datadir={local_data_dir}', f'--port={port}'],
+                        creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL
+                    )
+                    import time
+                    for _ in range(30):
+                        time.sleep(0.1)
+                        if _is_local_port_open(host, port):
+                            return True
+                except Exception:
+                    pass
+        return _is_local_port_open(host, port)
 
-# 1. Parse MySQL / TiDB DATABASE_URL
-if DATABASE_URL and (DATABASE_URL.startswith('mysql://') or DATABASE_URL.startswith('mysql+ssl://')):
-    try:
-        url = DATABASE_URL
-        if url.startswith('mysql+ssl://'):
-            url = url[len('mysql+ssl://'):]
-        else:
-            url = url[len('mysql://'):]
-            
-        if '@' in url:
-            credentials, location = url.split('@', 1)
-            user, password = credentials.split(':', 1)
-            if '/' in location:
-                host_port, db_name = location.split('/', 1)
-                if '?' in db_name:
-                    db_name = db_name.split('?', 1)[0]
-                if ':' in host_port:
-                    host, port = host_port.split(':', 1)
-                else:
-                    host = host_port
-                    port = '3306'
-                
-                options = {
-                    'charset': 'utf8mb4',
-                    'use_unicode': True,
-                }
-                if DB_SSL_CA:
-                    options['ssl'] = {'ca': DB_SSL_CA}
-                    
-                DATABASES = {
-                    'default': {
-                        'ENGINE': 'django_tidb',
-                        'NAME': db_name,
-                        'USER': user,
-                        'PASSWORD': password,
-                        'HOST': host,
-                        'PORT': port,
-                        'OPTIONS': options,
-                        'CONN_MAX_AGE': 300,
-                    }
-                }
-                db_configured = True
-                print("[Database] Using production/cloud MySQL/TiDB database parsed from DATABASE_URL.")
-    except Exception as e:
-        print(f"[Database Error] Failed to parse MySQL/TiDB DATABASE_URL: {str(e)}")
+    mysql_active = _ensure_local_mysql_running(LOCAL_DB_HOST, LOCAL_DB_PORT)
 
-# 2. Default Fallback Configuration (MySQL / TiDB)
-if not db_configured:
-    options = {
-        'charset': 'utf8mb4',
-        'use_unicode': True,
-    }
-    if DB_SSL_CA:
-        options['ssl'] = {'ca': DB_SSL_CA}
-        
+    # Auto-detect working local root password ('root' vs '')
+    working_password = LOCAL_DB_PASSWORD
+    if mysql_active:
+        passwords_to_try = [LOCAL_DB_PASSWORD]
+        if '' not in passwords_to_try:
+            passwords_to_try.append('')
+        if 'root' not in passwords_to_try:
+            passwords_to_try.append('root')
+
+        try:
+            import MySQLdb
+            for pwd in passwords_to_try:
+                try:
+                    conn = MySQLdb.connect(
+                        host=LOCAL_DB_HOST,
+                        port=int(LOCAL_DB_PORT),
+                        user=LOCAL_DB_USER,
+                        passwd=pwd,
+                        connect_timeout=1
+                    )
+                    working_password = pwd
+                    cursor = conn.cursor()
+                    cursor.execute(f"CREATE DATABASE IF NOT EXISTS `{LOCAL_DB_NAME}` CHARACTER SET utf8mb4;")
+                    cursor.close()
+                    conn.close()
+                    break
+                except Exception:
+                    continue
+        except Exception:
+            pass
+
+    # Strictly MySQL: No fallback to SQLite
     DATABASES = {
         'default': {
-            'ENGINE': 'django_tidb',
-            'NAME': DB_NAME if DB_NAME else 'test',
-            'USER': DB_USER if DB_USER else '2hi2kChfmfuNZXu.root',
-            'PASSWORD': DB_PASSWORD if DB_PASSWORD else 'H1wlE5nMhhWM4Qab',
-            'HOST': DB_HOST if DB_HOST else 'gateway01.ap-southeast-1.prod.aws.tidbcloud.com',
-            'PORT': DB_PORT if DB_PORT else '4000',
-            'OPTIONS': options,
+            'ENGINE': 'django.db.backends.mysql',
+            'NAME': LOCAL_DB_NAME,
+            'USER': LOCAL_DB_USER,
+            'PASSWORD': working_password,
+            'HOST': LOCAL_DB_HOST,
+            'PORT': LOCAL_DB_PORT,
+            'OPTIONS': {
+                'charset': 'utf8mb4',
+                'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
+            },
             'CONN_MAX_AGE': 300,
+            'CONN_HEALTH_CHECKS': True,
         }
     }
-    print("[Database] Configured for MySQL/TiDB.")
+
+    if mysql_active:
+        print(f"[Database] LOCAL: Connected to Local MySQL ({LOCAL_DB_HOST}:{LOCAL_DB_PORT}/{LOCAL_DB_NAME}).")
+    else:
+        print(
+            f"[Database Alert] LOCAL MySQL ({LOCAL_DB_HOST}:{LOCAL_DB_PORT}) is not reachable!\n"
+            f"                 SQLite fallback is disabled. Please ensure MySQL server is running.\n"
+            f"                 (To start: Start-Service MYSQL80 or start mysqld)."
+        )
 
 
 
@@ -214,7 +366,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Asia/Kolkata'
 
 USE_I18N = True
 
@@ -244,6 +396,30 @@ STORAGES = {
     },
 }
 
+WHITENOISE_MAX_AGE = 31536000 if not DEBUG else 0
+
+# High-Concurrency Caching & Session Storage (500+ simultaneous users)
+REDIS_URL = os.environ.get('REDIS_URL')
+if REDIS_URL:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': REDIS_URL,
+            'TIMEOUT': 300,
+        }
+    }
+else:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'retail-billing-cache',
+            'TIMEOUT': 300,
+            'OPTIONS': {'MAX_ENTRIES': 5000},
+        }
+    }
+
+SESSION_ENGINE = 'django.contrib.sessions.backends.cached_db'
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
@@ -268,5 +444,11 @@ RAZORPAY_KEY_SECRET = 'tN2QsZzR7oVZTOXKQWIE5Z8T'
 
 # UPI ID Configuration for Dynamic QR Payments
 UPI_ID = '9884264816@ybl'
+
+# Groq AI Cloud Configuration
+import os
+GROQ_API_KEY = os.environ.get('GROQ_API_KEY', '')
+GROQ_MODEL = os.environ.get('GROQ_MODEL', 'openai/gpt-oss-120b')
+
 
 

@@ -36,14 +36,14 @@
         }
 
         .blob-1 {
-            background: radial-gradient(circle, rgba(239, 68, 68, 0.15), rgba(249, 115, 22, 0.05));
+            background: radial-gradient(circle, rgba(239, 68, 68, 0.15), rgba(185, 28, 28, 0.05));
             top: -10%;
             left: -5%;
             animation-delay: 0s;
         }
 
         .blob-2 {
-            background: radial-gradient(circle, rgba(249, 115, 22, 0.15), rgba(239, 68, 68, 0.05));
+            background: radial-gradient(circle, rgba(225, 29, 72, 0.15), rgba(239, 68, 68, 0.05));
             bottom: -10%;
             right: -5%;
             animation-delay: -5s;
@@ -81,12 +81,12 @@
 
         .glass-input:focus {
             background: rgba(255, 255, 255, 1);
-            border-color: #f97316;
-            box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.15);
+            border-color: #dc2626;
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
         }
 
         .brand-gradient-bg {
-            background: linear-gradient(135deg, #ef4444 0%, #f97316 100%);
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 45%, #991b1b 100%);
             position: relative;
             overflow: hidden;
         }
@@ -100,6 +100,114 @@
             background: radial-gradient(circle, rgba(255, 255, 255, 0.2), transparent 70%);
             top: -100px;
             right: -100px;
+        }
+
+        /* ============================================================= */
+        /* CINEMATIC LOGO REVEAL (Default: public/logo.png -> Hover: logo.svg) */
+        /* ============================================================= */
+        .cinematic-logo-wrap {
+            position: relative;
+            cursor: pointer;
+            overflow: visible;
+        }
+
+        /* Ambient Radial Crimson Bloom */
+        .cinematic-logo-wrap .cinematic-glow {
+            position: absolute;
+            inset: -8px;
+            border-radius: 9999px;
+            background: radial-gradient(circle, rgba(239, 68, 68, 0.4) 0%, rgba(225, 29, 72, 0.18) 45%, transparent 70%);
+            filter: blur(14px);
+            opacity: 0;
+            transform: scale(0.7);
+            transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .cinematic-logo-wrap:hover .cinematic-glow {
+            opacity: 1;
+            transform: scale(1.15);
+        }
+
+        /* Anamorphic Shimmer Beam Sweep */
+        .cinematic-logo-wrap .cinematic-beam {
+            position: absolute;
+            inset: -4px -16px;
+            overflow: hidden;
+            pointer-events: none;
+            border-radius: 16px;
+            z-index: 5;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .cinematic-logo-wrap:hover .cinematic-beam {
+            opacity: 1;
+        }
+
+        .cinematic-logo-wrap .cinematic-beam::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -120%;
+            width: 80%;
+            height: 100%;
+            background: linear-gradient(
+                105deg,
+                transparent 15%,
+                rgba(255, 255, 255, 0.2) 35%,
+                rgba(255, 255, 255, 0.85) 50%,
+                rgba(239, 68, 68, 0.4) 60%,
+                transparent 80%
+            );
+            transform: skewX(-25deg);
+            transition: left 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .cinematic-logo-wrap:hover .cinematic-beam::after {
+            left: 140%;
+        }
+
+        /* Default Logo State (logo.svg) */
+        .cinematic-logo-wrap .logo-default {
+            transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+                        transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+                        filter 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+            transform-origin: center;
+            position: relative;
+            z-index: 2;
+        }
+
+        .cinematic-logo-wrap:hover .logo-default {
+            opacity: 0;
+            transform: scale(0.88) translateY(-2px);
+            filter: blur(3px);
+        }
+
+        /* Revealed Emblem Logo State (public/logo.png) */
+        .cinematic-logo-wrap .logo-reveal {
+            position: absolute;
+            inset: 0;
+            margin: auto;
+            max-height: 100%;
+            max-width: 100%;
+            object-fit: contain;
+            opacity: 0;
+            transform: scale(0.78) translateY(6px);
+            filter: blur(4px) drop-shadow(0 0 0 rgba(220, 38, 38, 0));
+            transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+                        transform 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+                        filter 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+            transform-origin: center;
+            z-index: 3;
+            pointer-events: none;
+        }
+
+        .cinematic-logo-wrap:hover .logo-reveal {
+            opacity: 1;
+            transform: scale(1.08) translateY(0);
+            filter: blur(0px) drop-shadow(0 6px 18px rgba(220, 38, 38, 0.45));
         }
     </style>
 </head>
@@ -136,9 +244,13 @@
             <div class="absolute bottom-10 left-10 w-24 h-24 border border-white/10 rounded-full blur-sm"></div>
 
             <div class="mt-16 md:mt-0 mb-8 relative z-10 flex items-center">
-                <a href="/" class="block bg-white p-3 rounded-2xl shadow-sm inline-flex items-center justify-center">
-                    <img src="{% static 'images/logo.svg' %}" alt="Zenelait Infotech"
-                        class="h-12 w-auto hover:scale-105 transition-transform duration-300">
+                <a href="/" class="cinematic-logo-wrap bg-white px-4 py-2.5 rounded-2xl shadow-sm inline-flex items-center justify-center h-14 w-44 hover:shadow-lg hover:shadow-red-500/25 transition-all duration-300 select-none" title="Zenelait Infotech">
+                    <div class="cinematic-glow"></div>
+                    <div class="cinematic-beam"></div>
+                    <!-- Default Logo: public/logo.png emblem -->
+                    <img src="{% static 'images/logo_clean.png' %}" alt="Zenelait Infotech" class="logo-default h-10 w-auto max-w-full object-contain">
+                    <!-- Revealed on Hover: logo.svg wordmark -->
+                    <img src="{% static 'images/logo.svg' %}" alt="Zenelait Infotech Wordmark" class="logo-reveal h-10 w-auto max-w-full object-contain">
                 </a>
             </div>
 
@@ -173,12 +285,16 @@
             <form method="post" action="{% url 'login' %}" class="space-y-5">
                 {% csrf_token %}
 
-                <!-- Unified Notification / Error Panel (Only displays the single latest message/error) -->
+                <!-- Unified Notification / Error Panel (Only displays auth-relevant messages with proper icons) -->
                 {% if messages %}
                     {% for message in messages %}
-                        {% if forloop.last %}
-                        <div class="bg-rose-50 text-rose-600 p-4 rounded-2xl text-xs font-bold border border-rose-100 flex items-center gap-3 shadow-sm animate-shake mb-4">
-                            <i class="fas fa-ban text-sm"></i>
+                        {% if 'login' in message.message|lower or 'password' in message.message|lower or 'logged out' in message.message|lower or 'session' in message.message|lower or 'credential' in message.message|lower or 'auth' in message.tags %}
+                        <div class="p-4 rounded-2xl text-xs font-bold border flex items-center gap-3 shadow-sm mb-4
+                            {% if 'success' in message.tags %}bg-emerald-50 text-emerald-700 border-emerald-200
+                            {% elif 'warning' in message.tags %}bg-amber-50 text-amber-700 border-amber-200
+                            {% elif 'info' in message.tags %}bg-sky-50 text-sky-700 border-sky-200
+                            {% else %}bg-rose-50 text-rose-600 border-rose-100 animate-shake{% endif %}">
+                            <i class="fas {% if 'success' in message.tags %}fa-check-circle{% elif 'warning' in message.tags %}fa-exclamation-triangle{% elif 'info' in message.tags %}fa-info-circle{% else %}fa-circle-exclamation{% endif %} text-sm"></i>
                             <span>{{ message }}</span>
                         </div>
                         {% endif %}
@@ -213,15 +329,18 @@
 
                 <div class="space-y-2">
                     <div class="flex justify-between items-center">
-                        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider">Security
-                            Key</label>
-                        <!-- <a href="#" class="text-xs text-red-500 hover:text-red-600 font-bold transition-colors">Reset Path</a> -->
+                        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider">Security Key</label>
+                        <a href="{% url 'forgot_password' %}" class="text-xs text-red-600 hover:text-red-700 font-bold transition-colors hover:underline">Forgot Password?</a>
                     </div>
                     <div class="relative">
                         <i
                             class="fas fa-key absolute left-4 top-1/2 transform -translate-y-1/2 text-slate-400 text-sm"></i>
-                        <input type="password" name="password" placeholder="••••••••" required
-                            class="w-full pl-11 pr-4 py-3.5 glass-input rounded-2xl outline-none text-sm font-medium text-slate-700 placeholder:text-slate-400 shadow-sm">
+                        <input type="password" id="loginPassword" name="password" placeholder="••••••••" required
+                            class="w-full pl-11 pr-11 py-3.5 glass-input rounded-2xl outline-none text-sm font-medium text-slate-700 placeholder:text-slate-400 shadow-sm">
+                        <button type="button" onclick="togglePasswordVisibility('loginPassword', this)" aria-label="Toggle password visibility"
+                            class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none transition-colors p-1">
+                            <i class="fas fa-eye text-sm"></i>
+                        </button>
                     </div>
                 </div>
 
@@ -231,7 +350,7 @@
                 </div>
 
                 <button type="submit"
-                    class="w-full bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600 text-white font-black py-4 px-6 rounded-2xl transition-all shadow-lg hover:shadow-orange-500/20 flex justify-center items-center gap-2 text-sm uppercase tracking-wide group">
+                    class="w-full bg-gradient-to-r from-red-600 via-red-500 to-rose-700 hover:from-red-700 hover:via-red-600 hover:to-rose-800 text-white font-black py-4 px-6 rounded-2xl transition-all shadow-lg hover:shadow-red-600/30 flex justify-center items-center gap-2 text-sm uppercase tracking-wide group">
                     Initialize Connection <i
                         class="fas fa-circle-notch animate-spin group-active:inline-block hidden ml-2 text-xs"></i> <i
                         class="fas fa-chevron-right text-[10px] group-hover:translate-x-1 transition-transform"></i>
@@ -244,7 +363,7 @@
     <!-- Toast Notifications Container -->
     <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
 
-    <script src="{% static 'js/main.js' %}?v=105"></script>
+    <script src="{% static 'js/main.js' %}?v=108"></script>
 </body>
 
 </html>

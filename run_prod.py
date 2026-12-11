@@ -8,6 +8,8 @@ if __name__ == "__main__":
     print("Waitress WSGI Server: Capable of 1000+ concurrent loads.")
     
     # 1. Setup Django and run database migrations automatically
+    os.environ.setdefault('IS_LIVE', 'true')
+    os.environ.setdefault('ENVIRONMENT', 'production')
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'retail_billing.settings')
     
     # Ensure database exists on TiDB Cloud before django.setup() initializes connection
@@ -142,6 +144,25 @@ if __name__ == "__main__":
     else:
         premium = Plan.objects.filter(name="Premium").first()
 
+    Plan.objects.get_or_create(
+        name="Premium Plus",
+        defaults={
+            "price_3_months": 7499.00,
+            "price_6_months": 13999.00,
+            "price_year": 24999.00,
+            "max_cashiers": -1,
+            "max_branches": 5,
+            "description": "All Premium features plus Multi-Branch Management. Create isolated sub-branches under one Head Branch subscription with a Centralized Branch Dashboard.",
+            "has_festival_offers": True,
+            "has_batch_tracking": True,
+            "has_smart_insights": True,
+            "has_forecasting": True,
+            "has_dynamic_pricing": True,
+            "has_advanced_reports": True,
+            "has_multi_branch": True,
+        },
+    )
+
     # Ensure default Business exists
     biz, created = Business.objects.get_or_create(
         name="Zenelait Infotech",
@@ -189,6 +210,11 @@ if __name__ == "__main__":
         profile.save()
         print("Super admin 'admin' created successfully!")
 
+    import sys
+    if '--prepare-only' in sys.argv:
+        print("Database & seed preparation complete (--prepare-only).")
+        sys.exit(0)
+
     from retail_billing.wsgi import application
     
     # Read port from cloud environment, default to 8000
@@ -197,5 +223,5 @@ if __name__ == "__main__":
     print("Press Ctrl+C to stop.")
     print("="*50)
     
-    # Configuration suitable for heavy concurrency (threads=100+)
-    serve(application, host='0.0.0.0', port=port, threads=120, connection_limit=1000)
+    # Configuration suitable for heavy concurrency (threads=120, backlog=2048)
+    serve(application, host='0.0.0.0', port=port, threads=120, connection_limit=1000, backlog=2048, channel_timeout=60, cleanup_interval=15)

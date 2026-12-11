@@ -3,6 +3,8 @@ from firebase_functions import https_fn
 from werkzeug.wrappers import Response
 
 # 1. Set configuration environment before importing WSGI app
+os.environ.setdefault('IS_LIVE', 'true')
+os.environ.setdefault('ENVIRONMENT', 'production')
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'retail_billing.settings')
 
 # 2. Import the production Django WSGI Application
